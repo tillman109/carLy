@@ -2086,9 +2086,8 @@ static void TestMicrophoneAndFullScreen(void) {
 
     // Full-screen lyrics has its *own* title/artist labels. The stock Now Playing marquees
     // cannot animate them; verify both layers and scrolling here.
-    // The fake 800pt controller has much more room for the host title than a
-    // real CarPlay strip. Use genuinely long strings and constrain the lyrics
-    // text viewport below, so marquee coverage exercises a clipped label.
+    // Use genuinely long song and artist strings to exercise the clipped
+    // one-line metadata row and both independent marquee animations.
     NSString *longTitle = [@"Sometimes You're The Hammer, Sometimes You're The Nail "
                            stringByAppendingString:@"Sometimes You're The Hammer, Sometimes You're The Nail"];
     NSString *longArtist = [@"A Day To Remember, Another Very Long Artist Name "
@@ -2101,9 +2100,10 @@ static void TestMicrophoneAndFullScreen(void) {
     for (UIView *candidate in fullScreen.subviews) {
         if (![candidate isKindOfClass:UIStackView.class]) continue;
         UIStackView *stack = (UIStackView *)candidate;
-        if (stack.arrangedSubviews.count == 2 &&
+        if (stack.arrangedSubviews.count == 3 &&
             [stack.arrangedSubviews[0] isKindOfClass:UILabel.class] &&
-            [stack.arrangedSubviews[1] isKindOfClass:UILabel.class]) {
+            [stack.arrangedSubviews[1] isKindOfClass:UILabel.class] &&
+            [stack.arrangedSubviews[2] isKindOfClass:UILabel.class]) {
             songStack = stack;
             break;
         }
@@ -2120,15 +2120,18 @@ static void TestMicrophoneAndFullScreen(void) {
         [fullScreen setAccentColor:nil]; // refresh after final Auto Layout geometry
 
         UILabel *song = (UILabel *)songStack.arrangedSubviews[0];
-        UILabel *artist = (UILabel *)songStack.arrangedSubviews[1];
+        UILabel *separator = (UILabel *)songStack.arrangedSubviews[1];
+        UILabel *artist = (UILabel *)songStack.arrangedSubviews[2];
         CGRect songInfoRect = RootFrame(songStack, vc);
         EXPECT(fabs(CGRectGetMidX(songInfoRect) - 400.0) < 1.0 &&
                CGRectGetMaxY(songInfoRect) >= 475.0 &&
-               fabs(CGRectGetWidth(songInfoRect) - 528.0) < 1.0 &&
-               song.textAlignment == NSTextAlignmentCenter &&
-               artist.textAlignment == NSTextAlignmentCenter &&
-               song.font.pointSize < 16.0 && artist.font.pointSize < 13.0,
-               "full screen: smaller song and artist names are centred next to the dock");
+               CGRectGetWidth(songInfoRect) > 0.0 &&
+               CGRectGetWidth(songInfoRect) <= 704.5 &&
+               CGRectGetHeight(songInfoRect) <= 18.5 &&
+               songStack.axis == UILayoutConstraintAxisHorizontal &&
+               [separator.text isEqualToString:@"·"] && !separator.isHidden &&
+               song.font.pointSize < 14.0 && artist.font.pointSize <= 12.0,
+               "full screen: compact title and artist share a centred line near the dock");
         BOOL songScrolling = NO, artistScrolling = NO;
         for (CALayer *sublayer in song.layer.sublayers) {
             if (sublayer.contents && [sublayer animationForKey:@"cl-song-scroll"])
@@ -2140,6 +2143,19 @@ static void TestMicrophoneAndFullScreen(void) {
         }
         EXPECT(songScrolling, "full screen: long song title marquee animates");
         EXPECT(artistScrolling, "full screen: long artist marquee animates");
+        // Short metadata must not scroll, and must retain the centred one-line layout.
+        [fullScreen setTitle:@"Song" artist:@"Artist"];
+        [fullScreen setNeedsLayout];
+        Layout(vc);
+        [songStack layoutIfNeeded];
+        EXPECT(fabs(CGRectGetMidX(RootFrame(songStack, vc)) - 400.0) < 1.0 &&
+               CGRectGetWidth(songStack.bounds) < 150.0 &&
+               !separator.isHidden && !song.isHidden && !artist.isHidden,
+               "full screen: short metadata centres tightly without blank space");
+        [fullScreen setTitle:@"Song" artist:nil];
+        EXPECT(separator.isHidden && artist.isHidden,
+               "full screen: separator disappears when artist metadata is missing");
+        [fullScreen setTitle:@"Song" artist:@"Artist"];
     }
 
     // Opt-in gestures on the panel, but never make its internal table focusable for the knob.
