@@ -224,10 +224,9 @@ static const CGFloat CLLayoutFullScreenCompactGap = 10.0;
 static const CGFloat CLLayoutFullScreenSongInfoHeight = 36.0;
 static const CGFloat CLLayoutFullScreenLyricsTop = 8.0, CLLayoutFullScreenLyricsGap = 12.0;
 
-// The Now Playing return button lives beside (not above) the three transports.
-// Its waveform and label are visible at normal CarPlay widths; narrow layouts
-// retain a 44pt waveform-only button with the same accessible name.
-static const CGFloat CLLayoutFullScreenNowPlayingWidth = 162.0;
+// A standalone waveform return button beside the three transports.
+// Keep a 44pt hit target on both ordinary and narrow CarPlay displays.
+static const CGFloat CLLayoutFullScreenNowPlayingWidth = 44.0;
 static const CGFloat CLLayoutFullScreenNowPlayingHeight = 44.0;
 static const CGFloat CLLayoutFullScreenTransportWidthRatio = 0.27;
 static const CGFloat CLLayoutFullScreenTransportMaxWidth = 216.0;
@@ -238,7 +237,8 @@ static inline BOOL CLLayoutFullScreenUsesCompactFooter(CGFloat width) {
     return width > 0.0 && width < 560.0;
 }
 static inline CGFloat CLLayoutFullScreenNowPlayingWidthForWidth(CGFloat width) {
-    return CLLayoutFullScreenUsesCompactFooter(width) ? 44.0 : CLLayoutFullScreenNowPlayingWidth;
+    (void)width;
+    return CLLayoutFullScreenNowPlayingWidth;
 }
 static inline CGFloat CLLayoutFullScreenFooterGapForWidth(CGFloat width) {
     return CLLayoutFullScreenUsesCompactFooter(width) ? 6.0 : CLLayoutFullScreenFooterGap;
@@ -274,9 +274,9 @@ static inline CGRect CLLayoutFullScreenTransportRect(CGRect safe) {
     CGRect row = CLLayoutFullScreenRowRect(safe);
     CGFloat width = CGRectGetWidth(safe);
     CGFloat gap = CLLayoutFullScreenFooterGapForWidth(width);
-    CGRect pill = CLLayoutFullScreenNowPlayingRect(safe);
+    CGRect returnIcon = CLLayoutFullScreenNowPlayingRect(safe);
     CGFloat transportWidth = CLLayoutFullScreenTransportWidthForWidth(width, CLLayoutHostTransportSmall);
-    return CGRectMake(CGRectGetMinX(pill) - gap - CLLayoutFullScreenFooterSeparatorWidth - gap - transportWidth,
+    return CGRectMake(CGRectGetMinX(returnIcon) - gap - CLLayoutFullScreenFooterSeparatorWidth - gap - transportWidth,
                       CGRectGetMinY(row), transportWidth, CGRectGetHeight(row));
 }
 static inline CGRect CLLayoutFullScreenSongInfoRect(CGRect safe) {
