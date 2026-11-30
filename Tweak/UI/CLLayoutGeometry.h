@@ -224,6 +224,30 @@ static const CGFloat CLLayoutFullScreenCompactGap = 10.0;
 static const CGFloat CLLayoutFullScreenSongInfoHeight = 36.0;
 static const CGFloat CLLayoutFullScreenLyricsTop = 8.0, CLLayoutFullScreenLyricsGap = 12.0;
 
+// The Now Playing return button lives beside (not above) the three transports.
+// Its waveform and label are visible at normal CarPlay widths; narrow layouts
+// retain a 44pt waveform-only button with the same accessible name.
+static const CGFloat CLLayoutFullScreenNowPlayingWidth = 162.0;
+static const CGFloat CLLayoutFullScreenNowPlayingHeight = 44.0;
+static const CGFloat CLLayoutFullScreenTransportWidthRatio = 0.27;
+static const CGFloat CLLayoutFullScreenTransportMaxWidth = 216.0;
+static const CGFloat CLLayoutFullScreenFooterSeparatorWidth = 1.0;
+static const CGFloat CLLayoutFullScreenFooterGap = 12.0;
+
+static inline BOOL CLLayoutFullScreenUsesCompactFooter(CGFloat width) {
+    return width > 0.0 && width < 560.0;
+}
+static inline CGFloat CLLayoutFullScreenNowPlayingWidthForWidth(CGFloat width) {
+    return CLLayoutFullScreenUsesCompactFooter(width) ? 44.0 : CLLayoutFullScreenNowPlayingWidth;
+}
+static inline CGFloat CLLayoutFullScreenFooterGapForWidth(CGFloat width) {
+    return CLLayoutFullScreenUsesCompactFooter(width) ? 6.0 : CLLayoutFullScreenFooterGap;
+}
+static inline CGFloat CLLayoutFullScreenTransportWidthForWidth(CGFloat width, CGFloat buttonHeight) {
+    CGFloat extra = CLLayoutFullScreenUsesCompactFooter(width) ? 0.0 : 20.0;
+    return MAX(3.0 * (buttonHeight + extra), MIN(CLLayoutFullScreenTransportMaxWidth,
+                                                  width * CLLayoutFullScreenTransportWidthRatio));
+}
 static inline CGFloat CLLayoutFullScreenSpacingScale(CGFloat height) {
     return MAX(0.45, MIN(1.0, height / 700.0));
 }
@@ -239,10 +263,30 @@ static inline CGRect CLLayoutFullScreenRowRect(CGRect safe) {
                       CGRectGetMinY(progress) - CLLayoutFullScreenCompactGap - CLLayoutFullScreenRowHeight,
                       CGRectGetWidth(progress), CLLayoutFullScreenRowHeight);
 }
+static inline CGRect CLLayoutFullScreenNowPlayingRect(CGRect safe) {
+    CGRect row = CLLayoutFullScreenRowRect(safe);
+    CGFloat width = CLLayoutFullScreenNowPlayingWidthForWidth(CGRectGetWidth(safe));
+    return CGRectMake(CGRectGetMaxX(safe) - CLLayoutFullScreenFooterSideInset - width,
+                      CGRectGetMidY(row) - CLLayoutFullScreenNowPlayingHeight / 2.0,
+                      width, CLLayoutFullScreenNowPlayingHeight);
+}
+static inline CGRect CLLayoutFullScreenTransportRect(CGRect safe) {
+    CGRect row = CLLayoutFullScreenRowRect(safe);
+    CGFloat width = CGRectGetWidth(safe);
+    CGFloat gap = CLLayoutFullScreenFooterGapForWidth(width);
+    CGRect pill = CLLayoutFullScreenNowPlayingRect(safe);
+    CGFloat transportWidth = CLLayoutFullScreenTransportWidthForWidth(width, CLLayoutHostTransportSmall);
+    return CGRectMake(CGRectGetMinX(pill) - gap - CLLayoutFullScreenFooterSeparatorWidth - gap - transportWidth,
+                      CGRectGetMinY(row), transportWidth, CGRectGetHeight(row));
+}
 static inline CGRect CLLayoutFullScreenSongInfoRect(CGRect safe) {
     CGRect row = CLLayoutFullScreenRowRect(safe);
-    return CGRectMake(CGRectGetMinX(row), CGRectGetMidY(row) - CLLayoutFullScreenSongInfoHeight / 2.0,
-                      CGRectGetWidth(row) * 0.55, CLLayoutFullScreenSongInfoHeight);
+    CGRect transport = CLLayoutFullScreenTransportRect(safe);
+    CGFloat x = CGRectGetMinX(safe) + CLLayoutFullScreenFooterSideInset;
+    CGFloat gap = CLLayoutFullScreenFooterGapForWidth(CGRectGetWidth(safe));
+    CGFloat width = MAX(0.0, MIN(CGRectGetWidth(safe) * 0.55, CGRectGetMinX(transport) - gap - x));
+    return CGRectMake(x, CGRectGetMidY(row) - CLLayoutFullScreenSongInfoHeight / 2.0,
+                      width, CLLayoutFullScreenSongInfoHeight);
 }
 static inline CGRect CLLayoutFullScreenLyricsRect(CGRect safe) {
     CGRect row = CLLayoutFullScreenRowRect(safe);
