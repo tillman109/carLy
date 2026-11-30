@@ -364,14 +364,24 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     NSString *title = compact ? nil : @"Now Playing";
     if (!CLSameText([_nowPlayingButton titleForState:UIControlStateNormal], title))
         [_nowPlayingButton setTitle:title forState:UIControlStateNormal];
-    _nowPlayingButton.imageEdgeInsets = compact ? UIEdgeInsetsZero : UIEdgeInsetsMake(0.0, -4.0, 0.0, 4.0);
+    UIEdgeInsets insets = compact ? UIEdgeInsetsZero : UIEdgeInsetsMake(0.0, -4.0, 0.0, 4.0);
+    if (!UIEdgeInsetsEqualToEdgeInsets(_nowPlayingButton.imageEdgeInsets, insets))
+        _nowPlayingButton.imageEdgeInsets = insets;
+    CGFloat buttonWidth = _buttonHeight + (compact ? 0.0 : kCLFullScreenTransportExtraWidth);
     for (UIButton *button in @[ _previousButton, _playButton, _nextButton ]) {
         for (NSLayoutConstraint *constraint in button.constraints) {
-            if (constraint.firstAttribute == NSLayoutAttributeWidth) {
-                constraint.constant = _buttonHeight + (compact ? 0.0 : kCLFullScreenTransportExtraWidth);
-            }
+            if (constraint.firstAttribute == NSLayoutAttributeWidth &&
+                fabs(constraint.constant - buttonWidth) > 0.1)
+                constraint.constant = buttonWidth;
         }
     }
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    // A CALayer borderColor stores a resolved CGColor, unlike UIButton's
+    // dynamic text/background UIColors. Refresh it on light/dark transitions.
+    _nowPlayingButton.layer.borderColor = UIColor.separatorColor.CGColor;
 }
 
 - (void)layoutSubviews {
