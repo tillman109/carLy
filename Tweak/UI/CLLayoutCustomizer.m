@@ -1123,23 +1123,16 @@ static void CLUpdatePlayModeLayout(UIView *playMode) {
     }
 }
 
+- (void)lyricsFullScreenViewDidRequestClose:(CLLyricsFullScreenView *)view {
+    // The dedicated Now Playing pill restores the host player in-place,
+    // without popping its navigation controller or changing playback state.
+    if (view != _fullScreenView || !_fullScreen) return;
+    [self setFullScreen:NO];
+}
+
 - (void)cl_microphoneTapped:(id)sender {
     // UIKit calls this straight from the touch handler, outside every hook.
     CLUISafePerform(@"microphone", ^{ [self setFullScreen:YES]; });
-}
-
-+ (BOOL)consumeNativeBackForViewController:(UIViewController *)viewController {
-    // Called by the host's UINavigationController hooks BEFORE UIKit pops its
-    // Now Playing controller. Never intercept other screens, or normal Back
-    // after the lyric overlay has closed. No navigation-item mutations needed.
-    if (![NSThread isMainThread] || !viewController) return NO;
-    CLLayoutCustomizer *customizer = [self customizerForViewController:viewController create:NO];
-    if (!customizer || !customizer->_attached || customizer->_paused ||
-        !customizer->_fullScreen || customizer->_viewController != viewController) return NO;
-    [customizer setFullScreen:NO];
-    if (customizer->_fullScreen) return NO;
-    CLLogDebug(@"[ui] native CarPlay Back returned to Now Playing");
-    return YES;
 }
 
 - (BOOL)isFullScreen {
