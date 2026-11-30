@@ -2044,11 +2044,12 @@ static void TestMicrophoneAndFullScreen(void) {
            NSStringFromCGRect(fullScreen.frame).UTF8String);
     EXPECT(npv.isHidden, "full screen: the host's Now Playing view is hidden under it");
     EXPECT(fullScreen.controlButtons.count == 3 && [fullScreen.controlButtons[1].accessibilityLabel length] > 0,
-           "full screen: previous, play/pause, next only (no duplicate Back button)");
+           "full screen: previous, play/pause, next preserved");
+    EXPECT([fullScreen.nowPlayingButton.accessibilityLabel isEqualToString:@"Return to Now Playing"],
+           "full screen: compact waveform pill clearly identifies Now Playing");
     EXPECT(fullScreen.playModeButtons.count == 0,
            "full screen: compact footer removes all five playback-mode controls");
-    EXPECT([CLLayoutCustomizer consumeNativeBackForViewController:nil] == NO,
-           "full screen: native Back never intercepts an unrelated controller");
+
     [fullScreen layoutIfNeeded];
     CGRect prevRect = RootFrame(fullScreen.controlButtons[0], vc);
     CGRect pauseRect = RootFrame(fullScreen.controlButtons[1], vc);
@@ -2056,9 +2057,14 @@ static void TestMicrophoneAndFullScreen(void) {
     EXPECT(CGRectGetMidX(prevRect) < CGRectGetMidX(pauseRect) &&
            CGRectGetMidX(pauseRect) < CGRectGetMidX(nextRect),
            "full screen: three transport buttons stay ordered in compact footer");
-    EXPECT([fullScreen preferredFocusEnvironments].count == 1 &&
-           [fullScreen preferredFocusEnvironments].firstObject == fullScreen.controlButtons[1],
-           "full screen: only transport is focusable in the overlay; Back stays native");
+    CGRect returnRect = RootFrame(fullScreen.nowPlayingButton, vc);
+    EXPECT(CGRectGetMinX(returnRect) >= CGRectGetMaxX(nextRect) &&
+           CGRectGetMaxX(returnRect) <= 800.5 && CGRectGetHeight(returnRect) >= 44.0,
+           "full screen: Now Playing pill sits to the right of all transport buttons");
+    NSArray *focus = [fullScreen preferredFocusEnvironments];
+    EXPECT(focus.count == 2 && focus[0] == fullScreen.controlButtons[1] &&
+           focus[1] == fullScreen.nowPlayingButton,
+           "full screen: play/pause and return pill both support CarPlay focus");
     CLLyricsPanelView *sidePanel = nil;
     for (CLLyricsPanelView *candidate in PanelsIn(vc.view)) {
         if (candidate != fullScreen.panelView) sidePanel = candidate;
@@ -2190,16 +2196,13 @@ static void TestMicrophoneAndFullScreen(void) {
     [fullScreen setProgressHidden:NO];
     EXPECT(!fullScreen.progressView.isHidden, "full screen: and shows it again");
 
-    // Simulate the host's original navigation-bar Back delegate / pop action.
-    // The hook must consume it without popping Now Playing only while lyrics
-    // are active; subsequent Back presses keep their normal CarPlay behaviour.
-    EXPECT([CLLayoutCustomizer consumeNativeBackForViewController:vc],
-           "full screen: native Back is consumed while lyrics are open");
+    // The dedicated waveform pill closes carLy without touching the host's
+    // navigation controller, so CarPlay's original top-left Back stays native.
+    Tap(fullScreen.nowPlayingButton);
     Pump(); Layout(vc);
     EXPECT(!customizer.isFullScreen && !npv.isHidden && ForeignViewCount(vc.view) == 0,
-           "full screen: native Back restores Now Playing (%lu foreign)", (unsigned long)ForeignViewCount(vc.view));
-    EXPECT(![CLLayoutCustomizer consumeNativeBackForViewController:vc],
-           "full screen: native Back works normally after closing lyrics");
+           "full screen: Now Playing pill restores native player (%lu foreign)",
+           (unsigned long)ForeignViewCount(vc.view));
 
     // A screen no split fits (the stock screen, effective 0) still gets the microphone and full screen.
     vc.view.frame = CGRectMake(0, 0, 300, 300);
@@ -2214,6 +2217,11 @@ static void TestMicrophoneAndFullScreen(void) {
     EXPECT(customizer.isFullScreen && fullScreens.count == 1 &&
            RectNear([(UIView *)fullScreens.firstObject frame], CGRectMake(0, 0, 300, 300)) && npv.isHidden,
            "300x300: full screen fills the screen");
+    CLLyricsFullScreenView *narrowFullScreen = fullScreens.firstObject;
+    Layout(vc);
+    EXPECT(CGRectGetWidth(narrowFullScreen.nowPlayingButton.bounds) >= 43.0 &&
+           [narrowFullScreen.nowPlayingButton titleForState:UIControlStateNormal].length == 0,
+           "300x300: narrow screen keeps an accessible waveform-only return control");
 
     // Detaching in full screen restores everything.
     [CLLayoutCustomizer detachFromViewController:vc];
