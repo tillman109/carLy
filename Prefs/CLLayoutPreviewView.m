@@ -466,8 +466,8 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
     }
 }
 
-/// Centred three-row footer: controls, full-width timeline, and compact
-/// centred title/artist details immediately above the dock.
+/// Centred three-row footer: controls, full-width timeline, and a single
+/// compact title · artist line immediately above the dock.
 - (void)cl_drawFullScreenIn:(CGContextRef)context safe:(CGRect)safe model:(CLLayoutPreviewModel *)model {
     [self cl_drawPanelIn:context rect:CLLayoutFullScreenLyricsRect(safe) fit:CLLayoutPanelFitRows model:model];
     UIColor *secondary = [UIColor colorWithWhite:1.0 alpha:0.6];
@@ -514,13 +514,21 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
     }
     CGRect info = CLLayoutFullScreenSongInfoRect(safe);
     if (_card) {
-        CLFillTextBar(context, CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info), CGRectGetWidth(info), 15.0), 0.58, 1, white);
-        CLFillTextBar(context, CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info) + 18.0, CGRectGetWidth(info), 13.0), 0.40, 1, white);
+        CLFillTextBar(context, info, 0.56, 1, white);
     } else {
-        CLDrawText(@"Long Way Home", CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info), CGRectGetWidth(info), 17.0),
-                   [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold], white, NSTextAlignmentCenter);
-        CLDrawText(@"The Night Drivers", CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info) + 18.0, CGRectGetWidth(info), 14.0),
-                   [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular], secondary, NSTextAlignmentCenter);
+        // Keep the two real label weights but draw them as one centred line.
+        NSDictionary *titleAttrs = @{NSFontAttributeName: [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold],
+                                     NSForegroundColorAttributeName: white};
+        NSDictionary *artistAttrs = @{NSFontAttributeName: [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular],
+                                      NSForegroundColorAttributeName: secondary};
+        NSMutableAttributedString *metadata = [[NSMutableAttributedString alloc] initWithString:@"Long Way Home"
+                                                                                     attributes:titleAttrs];
+        [metadata appendAttributedString:[[NSAttributedString alloc] initWithString:@" · The Night Drivers"
+                                                                           attributes:artistAttrs]];
+        CGSize size = [metadata size];
+        [metadata drawInRect:CGRectMake(CGRectGetMidX(info) - MIN(size.width, CGRectGetWidth(info)) / 2.0,
+                                        CGRectGetMidY(info) - size.height / 2.0,
+                                        MIN(size.width, CGRectGetWidth(info)), size.height)];
     }
 }
 
