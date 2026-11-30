@@ -201,12 +201,11 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _transportSizeConstraints = [sizes copy];
 
     // Navigation belongs to CarPlay's original top-left back button. Leave its
-    // UINavigationController action untouched and use the dedicated return pill
+    // UINavigationController action untouched and use the dedicated return icon
     // to reveal native Now Playing without a navigation transition.
 
-    // Approved layout: song/artist on the left, previous/play/next shifted
-    // slightly left, and a small waveform + "Now Playing" pill on the right.
-    // No second back button, no extra row and no loss of lyric viewport height.
+    // Song/artist on the left, previous/play/next together, and a compact
+    // standalone waveform on the right. Keep the 44pt return touch target.
     UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[ _previousButton, _playButton, _nextButton ]];
     buttons.translatesAutoresizingMaskIntoConstraints = NO;
     buttons.axis = UILayoutConstraintAxisHorizontal;
@@ -217,28 +216,17 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
 
     _nowPlayingButton = [UIButton buttonWithType:UIButtonTypeCustom];
     _nowPlayingButton.translatesAutoresizingMaskIntoConstraints = NO;
-    _nowPlayingButton.backgroundColor = UIColor.tertiarySystemFillColor;
-    _nowPlayingButton.layer.cornerRadius = CLLayoutFullScreenNowPlayingHeight / 2.0;
-    _nowPlayingButton.layer.borderWidth = 0.8;
-    _nowPlayingButton.layer.borderColor = UIColor.separatorColor.CGColor;
-    _nowPlayingButton.clipsToBounds = YES;
-    // UIButtonConfiguration is supported on iOS 15+ (including our iOS 16
-    // target). The legacy contentEdgeInsets/imageEdgeInsets properties are
-    // deprecated and treated as errors by the Xcode 16.4 build.
-    UIImage *waveform = CLSymbol(@"waveform", 15.0, UIImageSymbolWeightMedium);
+    // Visual treatment only: no pill, circle or border. Keep a full-size
+    // invisible 44 x 44pt touch/focus target for the smaller waveform glyph.
+    _nowPlayingButton.backgroundColor = UIColor.clearColor;
+    _nowPlayingButton.layer.cornerRadius = 0.0;
+    _nowPlayingButton.layer.borderWidth = 0.0;
+    _nowPlayingButton.clipsToBounds = NO;
+    UIImage *waveform = CLSymbol(@"waveform", 12.5, UIImageSymbolWeightMedium);
     UIButtonConfiguration *configuration = [UIButtonConfiguration plainButtonConfiguration];
-    configuration.title = @"Now Playing";
-    configuration.image = waveform ?: CLSymbol(@"music.note", 15.0, UIImageSymbolWeightMedium);
-    configuration.imagePlacement = NSDirectionalRectEdgeLeading;
-    configuration.imagePadding = 8.0;
-    configuration.contentInsets = NSDirectionalEdgeInsetsMake(0.0, 8.0, 0.0, 8.0);
+    configuration.image = waveform ?: CLSymbol(@"music.note", 12.5, UIImageSymbolWeightMedium);
+    configuration.contentInsets = NSDirectionalEdgeInsetsMake(0.0, 0.0, 0.0, 0.0);
     configuration.baseForegroundColor = UIColor.labelColor;
-    configuration.titleTextAttributesTransformer =
-        ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *attributes) {
-            NSMutableDictionary<NSAttributedStringKey, id> *updated = [attributes mutableCopy];
-            updated[NSFontAttributeName] = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
-            return updated;
-        };
     _nowPlayingButton.configuration = configuration;
     _nowPlayingButton.accessibilityLabel = @"Return to Now Playing";
     _nowPlayingButton.accessibilityHint = @"Closes lyrics and returns to the music player";
@@ -366,18 +354,7 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _separatorToNowPlayingConstraint.constant = -gap;
     _songToTransportConstraint.constant = -gap;
 
-    // Keep the full label on ordinary CarPlay displays. Only extremely narrow
-    // displays use a waveform-only 44pt control, with the same accessibility
-    // label and action. Do not steal another row from the lyrics.
-    NSString *title = compact ? nil : @"Now Playing";
-    CGFloat imagePadding = compact ? 0.0 : 8.0;
-    UIButtonConfiguration *configuration = _nowPlayingButton.configuration;
-    if (!CLSameText(configuration.title, title) ||
-        fabs(configuration.imagePadding - imagePadding) > 0.1) {
-        configuration.title = title;
-        configuration.imagePadding = imagePadding;
-        _nowPlayingButton.configuration = configuration;
-    }
+    // Waveform-only 44pt button on every display; preserve its hit target.
     CGFloat buttonWidth = _buttonHeight + (compact ? 0.0 : kCLFullScreenTransportExtraWidth);
     for (UIButton *button in @[ _previousButton, _playButton, _nextButton ]) {
         for (NSLayoutConstraint *constraint in button.constraints) {
@@ -386,13 +363,6 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
                 constraint.constant = buttonWidth;
         }
     }
-}
-
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-    // A CALayer borderColor stores a resolved CGColor, unlike UIButton's
-    // dynamic text/background UIColors. Refresh it on light/dark transitions.
-    _nowPlayingButton.layer.borderColor = UIColor.separatorColor.CGColor;
 }
 
 - (void)layoutSubviews {
@@ -472,7 +442,7 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
     [_artistMarquee stop];
 }
 
-/// The native navigation bar owns Back. Both play/pause and the return pill
+/// The native navigation bar owns Back. Both play/pause and the return icon
 /// remain accessible to CarPlay's focus system.
 - (NSArray<id<UIFocusEnvironment>> *)preferredFocusEnvironments {
     return @[ _playButton, _nowPlayingButton ];
