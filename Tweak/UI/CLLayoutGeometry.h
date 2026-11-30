@@ -210,22 +210,23 @@ static const CGFloat CLLayoutPanelSideInset = 16.0;
 /// Side by Side: the panel's top/bottom gap.
 static const CGFloat CLLayoutPanelTopGap = 8.0;
 
-#pragma mark - Full-screen lyrics (compact two-row footer)
+#pragma mark - Full-screen lyrics (centred three-row footer)
 
-// Song/artist and transport share the first row; timeline and times sit below.
-// Leave as much height as possible for karaoke lyrics.
+// Playback controls sit in one centred row; the elapsed/progress/remaining row
+// follows below, with compact centered song/artist details nearest the dock.
 static const CGFloat CLLayoutFullScreenRowHeight = 44.0;
 static const CGFloat CLLayoutFullScreenRowLeading = 27.0, CLLayoutFullScreenRowTrailing = 27.0;
 static const CGFloat CLLayoutFullScreenProgressHeight = 14.0;
 static const CGFloat CLLayoutFullScreenProgressThickness = 3.0;
-static const CGFloat CLLayoutFullScreenFooterBottom = 14.0;
+static const CGFloat CLLayoutFullScreenFooterBottom = 4.0;
 static const CGFloat CLLayoutFullScreenFooterSideInset = 27.0;
 static const CGFloat CLLayoutFullScreenCompactGap = 10.0;
-static const CGFloat CLLayoutFullScreenSongInfoHeight = 36.0;
+static const CGFloat CLLayoutFullScreenSongInfoHeight = 32.0;
+static const CGFloat CLLayoutFullScreenSongInfoWidthRatio = 0.66;
+static const CGFloat CLLayoutFullScreenProgressToSongGap = 9.0;
 static const CGFloat CLLayoutFullScreenLyricsTop = 8.0, CLLayoutFullScreenLyricsGap = 12.0;
 
-// A standalone waveform return button beside the three transports.
-// Keep a 44pt hit target on both ordinary and narrow CarPlay displays.
+// A standalone waveform return control with a 44pt hit target, no circle.
 static const CGFloat CLLayoutFullScreenNowPlayingWidth = 44.0;
 static const CGFloat CLLayoutFullScreenNowPlayingHeight = 44.0;
 static const CGFloat CLLayoutFullScreenTransportWidthRatio = 0.27;
@@ -251,24 +252,36 @@ static inline CGFloat CLLayoutFullScreenTransportWidthForWidth(CGFloat width, CG
 static inline CGFloat CLLayoutFullScreenSpacingScale(CGFloat height) {
     return MAX(0.45, MIN(1.0, height / 700.0));
 }
+static inline CGRect CLLayoutFullScreenSongInfoRect(CGRect safe) {
+    CGFloat width = CGRectGetWidth(safe) * CLLayoutFullScreenSongInfoWidthRatio;
+    return CGRectMake(CGRectGetMidX(safe) - width / 2.0,
+                      CGRectGetMaxY(safe) - CLLayoutFullScreenFooterBottom - CLLayoutFullScreenSongInfoHeight,
+                      width, CLLayoutFullScreenSongInfoHeight);
+}
 static inline CGRect CLLayoutFullScreenProgressRect(CGRect safe) {
+    CGRect song = CLLayoutFullScreenSongInfoRect(safe);
     return CGRectMake(CGRectGetMinX(safe) + CLLayoutFullScreenRowLeading,
-                      CGRectGetMaxY(safe) - CLLayoutFullScreenFooterBottom - CLLayoutFullScreenProgressHeight,
+                      CGRectGetMinY(song) - CLLayoutFullScreenProgressToSongGap - CLLayoutFullScreenProgressHeight,
                       MAX(0.0, CGRectGetWidth(safe) - CLLayoutFullScreenRowLeading - CLLayoutFullScreenRowTrailing),
                       CLLayoutFullScreenProgressHeight);
 }
 static inline CGRect CLLayoutFullScreenRowRect(CGRect safe) {
     CGRect progress = CLLayoutFullScreenProgressRect(safe);
+    CGFloat scale = CLLayoutFullScreenSpacingScale(CGRectGetHeight(safe));
     return CGRectMake(CGRectGetMinX(progress),
-                      CGRectGetMinY(progress) - CLLayoutFullScreenCompactGap - CLLayoutFullScreenRowHeight,
+                      CGRectGetMinY(progress) - CLLayoutFullScreenCompactGap * scale - CLLayoutFullScreenRowHeight,
                       CGRectGetWidth(progress), CLLayoutFullScreenRowHeight);
 }
 static inline CGRect CLLayoutFullScreenNowPlayingRect(CGRect safe) {
     CGRect row = CLLayoutFullScreenRowRect(safe);
-    CGFloat width = CLLayoutFullScreenNowPlayingWidthForWidth(CGRectGetWidth(safe));
-    return CGRectMake(CGRectGetMaxX(safe) - CLLayoutFullScreenFooterSideInset - width,
+    CGFloat width = CGRectGetWidth(safe);
+    CGFloat gap = CLLayoutFullScreenFooterGapForWidth(width);
+    CGFloat transportWidth = CLLayoutFullScreenTransportWidthForWidth(width, CLLayoutHostTransportSmall);
+    CGFloat groupWidth = transportWidth + 2.0 * gap + CLLayoutFullScreenFooterSeparatorWidth +
+                         CLLayoutFullScreenNowPlayingWidth;
+    return CGRectMake(CGRectGetMidX(safe) + groupWidth / 2.0 - CLLayoutFullScreenNowPlayingWidth,
                       CGRectGetMidY(row) - CLLayoutFullScreenNowPlayingHeight / 2.0,
-                      width, CLLayoutFullScreenNowPlayingHeight);
+                      CLLayoutFullScreenNowPlayingWidth, CLLayoutFullScreenNowPlayingHeight);
 }
 static inline CGRect CLLayoutFullScreenTransportRect(CGRect safe) {
     CGRect row = CLLayoutFullScreenRowRect(safe);
@@ -276,24 +289,16 @@ static inline CGRect CLLayoutFullScreenTransportRect(CGRect safe) {
     CGFloat gap = CLLayoutFullScreenFooterGapForWidth(width);
     CGRect returnIcon = CLLayoutFullScreenNowPlayingRect(safe);
     CGFloat transportWidth = CLLayoutFullScreenTransportWidthForWidth(width, CLLayoutHostTransportSmall);
-    return CGRectMake(CGRectGetMinX(returnIcon) - gap - CLLayoutFullScreenFooterSeparatorWidth - gap - transportWidth,
+    return CGRectMake(CGRectGetMinX(returnIcon) - 2.0 * gap - CLLayoutFullScreenFooterSeparatorWidth - transportWidth,
                       CGRectGetMinY(row), transportWidth, CGRectGetHeight(row));
-}
-static inline CGRect CLLayoutFullScreenSongInfoRect(CGRect safe) {
-    CGRect row = CLLayoutFullScreenRowRect(safe);
-    CGRect transport = CLLayoutFullScreenTransportRect(safe);
-    CGFloat x = CGRectGetMinX(safe) + CLLayoutFullScreenFooterSideInset;
-    CGFloat gap = CLLayoutFullScreenFooterGapForWidth(CGRectGetWidth(safe));
-    CGFloat width = MAX(0.0, MIN(CGRectGetWidth(safe) * 0.55, CGRectGetMinX(transport) - gap - x));
-    return CGRectMake(x, CGRectGetMidY(row) - CLLayoutFullScreenSongInfoHeight / 2.0,
-                      width, CLLayoutFullScreenSongInfoHeight);
 }
 static inline CGRect CLLayoutFullScreenLyricsRect(CGRect safe) {
     CGRect row = CLLayoutFullScreenRowRect(safe);
     CGFloat top = CGRectGetMinY(safe) + CLLayoutFullScreenLyricsTop;
+    CGFloat gap = CLLayoutFullScreenLyricsGap * CLLayoutFullScreenSpacingScale(CGRectGetHeight(safe));
     return CGRectMake(CGRectGetMinX(safe) + CLLayoutFullPanelLyricsInset, top,
                       MAX(0.0, CGRectGetWidth(safe) - 2.0 * CLLayoutFullPanelLyricsInset),
-                      MAX(0.0, CGRectGetMinY(row) - CLLayoutFullScreenLyricsGap - top));
+                      MAX(0.0, CGRectGetMinY(row) - gap - top));
 }
 
 #pragma mark - Panel font fit (CLLyricsPanelView in the car, CLLayoutPreviewView in Settings)
