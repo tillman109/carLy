@@ -45,12 +45,10 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     NSLayoutConstraint *_playModeBottomConstraint;
     NSLayoutConstraint *_nowPlayingWidthConstraint;
     NSLayoutConstraint *_transportWidthConstraint;
+    NSLayoutConstraint *_transportLeadingCenterConstraint;
     NSLayoutConstraint *_transportToSeparatorConstraint;
     NSLayoutConstraint *_separatorToNowPlayingConstraint;
-    NSLayoutConstraint *_songToTransportConstraint;
     NSLayoutConstraint *_progressBelowTransportConstraint;
-    NSLayoutConstraint *_progressAbovePlayModeConstraint;
-    NSLayoutConstraint *_songBelowTransportConstraint;
     NSLayoutConstraint *_lyricsBelowSongConstraint;
     // Progress (display only).
     UIView *_progressRow;
@@ -159,22 +157,23 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
 
     _titleLabel = [[UILabel alloc] initWithFrame:CGRectZero];
     _titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    _titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
+    _titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
     _titleLabel.textColor = UIColor.labelColor;
     _titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-    _titleLabel.textAlignment = NSTextAlignmentLeft;
+    _titleLabel.textAlignment = NSTextAlignmentCenter;
     _artistLabel = [[UILabel alloc] initWithFrame:CGRectZero];
     _artistLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    _artistLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightRegular];
+    _artistLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular];
     _artistLabel.textColor = UIColor.secondaryLabelColor;
     _artistLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-    _artistLabel.textAlignment = NSTextAlignmentLeft;
+    _artistLabel.textAlignment = NSTextAlignmentCenter;
     UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[ _titleLabel, _artistLabel ]];
     text.translatesAutoresizingMaskIntoConstraints = NO;
     text.axis = UILayoutConstraintAxisVertical;
     text.alignment = UIStackViewAlignmentFill;
     text.spacing = 1.0;
     text.userInteractionEnabled = NO;
+    text.clipsToBounds = YES; // Keep long-title marquees inside the centred metadata area
     [text setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     [self addSubview:text];
     _textStack = text;
@@ -204,8 +203,8 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     // UINavigationController action untouched and use the dedicated return icon
     // to reveal native Now Playing without a navigation transition.
 
-    // Song/artist on the left, previous/play/next together, and a compact
-    // standalone waveform on the right. Keep the 44pt return touch target.
+    // Centre all four controls as a single group (including the divider).
+    // The smaller song/artist labels have their own row below the timeline.
     UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[ _previousButton, _playButton, _nextButton ]];
     buttons.translatesAutoresizingMaskIntoConstraints = NO;
     buttons.axis = UILayoutConstraintAxisHorizontal;
@@ -256,15 +255,16 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         constraintEqualToConstant:CLLayoutFullScreenNowPlayingWidth];
     _transportWidthConstraint = [buttons.widthAnchor
         constraintEqualToConstant:CLLayoutFullScreenTransportMaxWidth];
+    // Leading edge is offset by half the combined transport/divider/return
+    // width, so the whole group stays centred as displays change size.
+    _transportLeadingCenterConstraint = [buttons.leadingAnchor
+        constraintEqualToAnchor:self.centerXAnchor];
     _transportToSeparatorConstraint = [buttons.trailingAnchor
         constraintEqualToAnchor:_nowPlayingSeparator.leadingAnchor constant:-CLLayoutFullScreenFooterGap];
     _separatorToNowPlayingConstraint = [_nowPlayingSeparator.trailingAnchor
         constraintEqualToAnchor:_nowPlayingButton.leadingAnchor constant:-CLLayoutFullScreenFooterGap];
-    _songToTransportConstraint = [text.trailingAnchor
-        constraintLessThanOrEqualToAnchor:buttons.leadingAnchor constant:-CLLayoutFullScreenFooterGap];
 
     _progressBelowTransportConstraint = [buttons.bottomAnchor constraintEqualToAnchor:_progressRow.topAnchor];
-    _songBelowTransportConstraint = [text.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor];
     _lyricsBelowSongConstraint = [_panelView.bottomAnchor constraintEqualToAnchor:buttons.topAnchor];
 
     [NSLayoutConstraint activateConstraints:@[
@@ -275,30 +275,30 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         [_statusLabel.leadingAnchor constraintEqualToAnchor:_panelView.leadingAnchor constant:CLLayoutPanelTextInset],
         [_panelView.trailingAnchor constraintEqualToAnchor:_statusLabel.trailingAnchor constant:CLLayoutPanelTextInset],
 
-        [_progressRow.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-CLLayoutFullScreenFooterBottom],
+        // Compact song metadata sits just above CarPlay's dock. The timeline
+        // stays immediately above it, instead of being pinned to the bottom.
+        [text.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
+        [text.widthAnchor constraintEqualToAnchor:self.widthAnchor multiplier:CLLayoutFullScreenSongInfoWidthRatio],
+        [text.heightAnchor constraintEqualToConstant:CLLayoutFullScreenSongInfoHeight],
+        [text.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-CLLayoutFullScreenFooterBottom],
+
+        [_progressRow.bottomAnchor constraintEqualToAnchor:text.topAnchor constant:-CLLayoutFullScreenProgressToSongGap],
         [_progressRow.heightAnchor constraintEqualToConstant:kCLFullScreenProgressHeight],
         [_progressRow.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:kCLFullScreenRowLeading],
         [self.trailingAnchor constraintEqualToAnchor:_progressRow.trailingAnchor constant:kCLFullScreenRowTrailing],
 
         [buttons.heightAnchor constraintEqualToConstant:kCLFullScreenRowHeight],
         _transportWidthConstraint,
+        _transportLeadingCenterConstraint,
         _transportToSeparatorConstraint,
         [_nowPlayingSeparator.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
         [_nowPlayingSeparator.heightAnchor constraintEqualToConstant:32.0],
         [_nowPlayingSeparator.widthAnchor constraintEqualToConstant:CLLayoutFullScreenFooterSeparatorWidth],
         _separatorToNowPlayingConstraint,
-        [_nowPlayingButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor
-                                                       constant:-CLLayoutFullScreenFooterSideInset],
         [_nowPlayingButton.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
         [_nowPlayingButton.heightAnchor constraintEqualToConstant:CLLayoutFullScreenNowPlayingHeight],
         _nowPlayingWidthConstraint,
         _progressBelowTransportConstraint,
-
-        [text.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:CLLayoutFullScreenFooterSideInset],
-        _songToTransportConstraint,
-        [text.widthAnchor constraintLessThanOrEqualToAnchor:self.widthAnchor multiplier:0.55],
-        [text.heightAnchor constraintLessThanOrEqualToConstant:CLLayoutFullScreenSongInfoHeight],
-        _songBelowTransportConstraint,
         _lyricsBelowSongConstraint,
     ]];
     [self cl_updateFooterMetrics];
@@ -359,7 +359,9 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _transportWidthConstraint.constant = CLLayoutFullScreenTransportWidthForWidth(width, _buttonHeight);
     _transportToSeparatorConstraint.constant = -gap;
     _separatorToNowPlayingConstraint.constant = -gap;
-    _songToTransportConstraint.constant = -gap;
+    CGFloat groupWidth = _transportWidthConstraint.constant + _nowPlayingWidthConstraint.constant +
+                         2.0 * gap + CLLayoutFullScreenFooterSeparatorWidth;
+    _transportLeadingCenterConstraint.constant = -groupWidth / 2.0;
 
     // Waveform-only 44pt button on every display; preserve its hit target.
     CGFloat buttonWidth = _buttonHeight + (compact ? 0.0 : kCLFullScreenTransportExtraWidth);
