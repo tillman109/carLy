@@ -301,8 +301,8 @@ static void CLTestPanelFit(void) {
 
 static void CLTestFullScreenFooterGeometry(void) {
     CGRect wide = CGRectMake(0.0, 0.0, 800.0, 480.0);
-    CL_ASSERT_RECT(CLLayoutFullScreenSongInfoRect(wide), 136.0, 444.0, 528.0, 32.0);
-    CL_ASSERT_RECT(CLLayoutFullScreenProgressRect(wide), 27.0, 421.0, 746.0, 14.0);
+    CL_ASSERT_RECT(CLLayoutFullScreenSongInfoRect(wide), 48.0, 458.0, 704.0, 18.0);
+    CL_ASSERT_RECT(CLLayoutFullScreenProgressRect(wide), 27.0, 439.0, 746.0, 14.0);
     CGRect controls = CLLayoutFullScreenTransportRect(wide);
     CGRect returnIcon = CLLayoutFullScreenNowPlayingRect(wide);
     CL_ASSERT_NEAR(CGRectGetWidth(controls), 216.0, 0.5);
@@ -313,6 +313,9 @@ static void CLTestFullScreenFooterGeometry(void) {
     CL_ASSERT_TRUE(CGRectGetMaxY(controls) < CGRectGetMinY(CLLayoutFullScreenProgressRect(wide)));
     CL_ASSERT_TRUE(CGRectGetMaxY(CLLayoutFullScreenProgressRect(wide)) <
                    CGRectGetMinY(CLLayoutFullScreenSongInfoRect(wide)));
+    // The reduced-height metadata row, progress gap and lyric gap free
+    // at least 20pt of additional vertical lyric space over the prior footer.
+    CL_ASSERT_TRUE(CGRectGetHeight(CLLayoutFullScreenLyricsRect(wide)) > 370.0);
 
     // A narrow screen retains all four 44pt-sized controls and dock-adjacent metadata.
     CGRect narrow = CGRectMake(0.0, 0.0, 300.0, 300.0);
