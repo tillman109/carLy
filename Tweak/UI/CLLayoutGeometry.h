@@ -212,19 +212,20 @@ static const CGFloat CLLayoutPanelTopGap = 8.0;
 
 #pragma mark - Full-screen lyrics (centred three-row footer)
 
-// Playback controls sit in one centred row; the elapsed/progress/remaining row
-// follows below, with compact centered song/artist details nearest the dock.
+// Playback controls sit in one centred row; the timeline follows below,
+// with a single compact title · artist line nearest the dock. Tight gaps
+// maximise the height available for karaoke lyrics.
 static const CGFloat CLLayoutFullScreenRowHeight = 44.0;
 static const CGFloat CLLayoutFullScreenRowLeading = 27.0, CLLayoutFullScreenRowTrailing = 27.0;
 static const CGFloat CLLayoutFullScreenProgressHeight = 14.0;
 static const CGFloat CLLayoutFullScreenProgressThickness = 3.0;
 static const CGFloat CLLayoutFullScreenFooterBottom = 4.0;
 static const CGFloat CLLayoutFullScreenFooterSideInset = 27.0;
-static const CGFloat CLLayoutFullScreenCompactGap = 10.0;
-static const CGFloat CLLayoutFullScreenSongInfoHeight = 32.0;
-static const CGFloat CLLayoutFullScreenSongInfoWidthRatio = 0.66;
-static const CGFloat CLLayoutFullScreenProgressToSongGap = 9.0;
-static const CGFloat CLLayoutFullScreenLyricsTop = 8.0, CLLayoutFullScreenLyricsGap = 12.0;
+static const CGFloat CLLayoutFullScreenCompactGap = 6.0;
+static const CGFloat CLLayoutFullScreenSongInfoHeight = 18.0;
+static const CGFloat CLLayoutFullScreenSongInfoWidthRatio = 0.88;
+static const CGFloat CLLayoutFullScreenProgressToSongGap = 5.0;
+static const CGFloat CLLayoutFullScreenLyricsTop = 8.0, CLLayoutFullScreenLyricsGap = 6.0;
 
 // A standalone waveform return control with a 44pt hit target, no circle.
 static const CGFloat CLLayoutFullScreenNowPlayingWidth = 44.0;
