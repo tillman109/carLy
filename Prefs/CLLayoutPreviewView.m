@@ -466,8 +466,8 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
     }
 }
 
-/// Compact two-row full-screen lyric footer: metadata and transport on the
-/// same row, elapsed/progress/remaining immediately below.
+/// Centred three-row footer: controls, full-width timeline, and compact
+/// centred title/artist details immediately above the dock.
 - (void)cl_drawFullScreenIn:(CGContextRef)context safe:(CGRect)safe model:(CLLayoutPreviewModel *)model {
     [self cl_drawPanelIn:context rect:CLLayoutFullScreenLyricsRect(safe) fit:CLLayoutPanelFitRows model:model];
     UIColor *secondary = [UIColor colorWithWhite:1.0 alpha:0.6];
@@ -492,7 +492,7 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
     }
     CGRect row = CLLayoutFullScreenRowRect(safe);
     CGRect transport = CLLayoutFullScreenTransportRect(safe);
-    CGRect pill = CLLayoutFullScreenNowPlayingRect(safe);
+    CGRect returnIcon = CLLayoutFullScreenNowPlayingRect(safe);
     BOOL compact = CLLayoutFullScreenUsesCompactFooter(CGRectGetWidth(safe));
     CGFloat buttonWidth = CLLayoutHostTransportSmall + (compact ? 0.0 : 20.0);
     CGFloat gap = MAX(0.0, (CGRectGetWidth(transport) - 3.0 * buttonWidth) / 2.0);
@@ -504,31 +504,23 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
         else CLDrawSymbol(symbols[i], slot, 19.0, UIImageSymbolWeightSemibold, white);
     }
     CGFloat footerGap = CLLayoutFullScreenFooterGapForWidth(CGRectGetWidth(safe));
-    CGRect divider = CGRectMake(CGRectGetMinX(pill) - footerGap - CLLayoutFullScreenFooterSeparatorWidth,
+    CGRect divider = CGRectMake(CGRectGetMinX(returnIcon) - footerGap - CLLayoutFullScreenFooterSeparatorWidth,
                                CGRectGetMidY(row) - 16.0, CLLayoutFullScreenFooterSeparatorWidth, 32.0);
     CLFillRoundedRect(context, divider, 0.0, [UIColor colorWithWhite:1.0 alpha:0.25]);
-    CLFillRoundedRect(context, pill, CLLayoutFullScreenNowPlayingHeight / 2.0,
-                      [UIColor colorWithWhite:1.0 alpha:0.13]);
-    if (!_card) {
-        CGFloat iconWidth = 22.0;
-        CGFloat iconX = compact ? CGRectGetMidX(pill) - iconWidth / 2.0 : CGRectGetMinX(pill) + 12.0;
-        CLDrawSymbol(@"waveform", CGRectMake(iconX, CGRectGetMidY(pill) - 12.0, iconWidth, 24.0),
-                     15.0, UIImageSymbolWeightMedium, white);
-        if (!compact) {
-            CLDrawText(@"Now Playing", CGRectMake(CGRectGetMinX(pill) + 38.0, CGRectGetMidY(pill) - 11.0,
-                                                  CGRectGetWidth(pill) - 44.0, 22.0),
-                       [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold], white, NSTextAlignmentCenter);
-        }
+    if (_card) {
+        CLFillCircle(context, CGPointMake(CGRectGetMidX(returnIcon), CGRectGetMidY(returnIcon)), 3.0, white);
+    } else {
+        CLDrawSymbol(@"waveform", returnIcon, 12.5, UIImageSymbolWeightMedium, white);
     }
     CGRect info = CLLayoutFullScreenSongInfoRect(safe);
     if (_card) {
-        CLFillTextBar(context, CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info), CGRectGetWidth(info), 18.0), 0.70, 0, white);
-        CLFillTextBar(context, CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info) + 19.0, CGRectGetWidth(info), 16.0), 0.45, 0, white);
+        CLFillTextBar(context, CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info), CGRectGetWidth(info), 15.0), 0.58, 1, white);
+        CLFillTextBar(context, CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info) + 18.0, CGRectGetWidth(info), 13.0), 0.40, 1, white);
     } else {
-        CLDrawText(@"Long Way Home", CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info), CGRectGetWidth(info), 19.0),
-                   [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold], white, NSTextAlignmentLeft);
-        CLDrawText(@"The Night Drivers", CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info) + 19.0, CGRectGetWidth(info), 16.0),
-                   [UIFont systemFontOfSize:13.0 weight:UIFontWeightRegular], secondary, NSTextAlignmentLeft);
+        CLDrawText(@"Long Way Home", CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info), CGRectGetWidth(info), 17.0),
+                   [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold], white, NSTextAlignmentCenter);
+        CLDrawText(@"The Night Drivers", CGRectMake(CGRectGetMinX(info), CGRectGetMinY(info) + 18.0, CGRectGetWidth(info), 14.0),
+                   [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular], secondary, NSTextAlignmentCenter);
     }
 }
 
