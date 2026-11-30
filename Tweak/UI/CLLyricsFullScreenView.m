@@ -24,6 +24,7 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     UILabel *_statusLabel;
     UILabel *_titleLabel;
     UILabel *_artistLabel;
+    UILabel *_songSeparatorLabel;
     CLSongMarquee *_titleMarquee;
     CLSongMarquee *_artistMarquee;
     UIButton *_previousButton;
@@ -157,23 +158,39 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
 
     _titleLabel = [[UILabel alloc] initWithFrame:CGRectZero];
     _titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    _titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
+    _titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
     _titleLabel.textColor = UIColor.labelColor;
     _titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     _titleLabel.textAlignment = NSTextAlignmentCenter;
     _artistLabel = [[UILabel alloc] initWithFrame:CGRectZero];
     _artistLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    _artistLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular];
+    _artistLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular];
     _artistLabel.textColor = UIColor.secondaryLabelColor;
     _artistLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     _artistLabel.textAlignment = NSTextAlignmentCenter;
-    UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[ _titleLabel, _artistLabel ]];
+    // One compact metadata line: title (semibold) · artist (regular).
+    // Keep the labels separate so each retains its existing seamless marquee
+    // if its text overflows, while short text remains centred as one group.
+    _songSeparatorLabel = [[UILabel alloc] initWithFrame:CGRectZero];
+    _songSeparatorLabel.text = @"·";
+    _songSeparatorLabel.textColor = UIColor.secondaryLabelColor;
+    _songSeparatorLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular];
+    _songSeparatorLabel.textAlignment = NSTextAlignmentCenter;
+    [_songSeparatorLabel setContentCompressionResistancePriority:UILayoutPriorityRequired
+                                                        forAxis:UILayoutConstraintAxisHorizontal];
+    [_titleLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
+                                                 forAxis:UILayoutConstraintAxisHorizontal];
+    [_artistLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
+                                                  forAxis:UILayoutConstraintAxisHorizontal];
+    UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:
+        @[ _titleLabel, _songSeparatorLabel, _artistLabel ]];
     text.translatesAutoresizingMaskIntoConstraints = NO;
-    text.axis = UILayoutConstraintAxisVertical;
-    text.alignment = UIStackViewAlignmentFill;
-    text.spacing = 1.0;
+    text.axis = UILayoutConstraintAxisHorizontal;
+    text.alignment = UIStackViewAlignmentCenter;
+    text.distribution = UIStackViewDistributionFillProportionally;
+    text.spacing = 5.0;
     text.userInteractionEnabled = NO;
-    text.clipsToBounds = YES; // Keep long-title marquees inside the centred metadata area
+    text.clipsToBounds = YES; // Clip all overflowing marquee graphics to this row
     [text setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     [self addSubview:text];
     _textStack = text;
@@ -278,7 +295,7 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         // Compact song metadata sits just above CarPlay's dock. The timeline
         // stays immediately above it, instead of being pinned to the bottom.
         [text.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
-        [text.widthAnchor constraintEqualToAnchor:self.widthAnchor multiplier:CLLayoutFullScreenSongInfoWidthRatio],
+        [text.widthAnchor constraintLessThanOrEqualToAnchor:self.widthAnchor multiplier:CLLayoutFullScreenSongInfoWidthRatio],
         [text.heightAnchor constraintEqualToConstant:CLLayoutFullScreenSongInfoHeight],
         [text.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-CLLayoutFullScreenFooterBottom],
 
@@ -466,6 +483,8 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
     if (!CLSameText(_artistLabel.text, artistText)) _artistLabel.text = artistText;
     if (_titleLabel.isHidden != (titleText == nil)) _titleLabel.hidden = (titleText == nil);
     if (_artistLabel.isHidden != (artistText == nil)) _artistLabel.hidden = (artistText == nil);
+    BOOL separatorHidden = (titleText == nil || artistText == nil);
+    if (_songSeparatorLabel.isHidden != separatorHidden) _songSeparatorLabel.hidden = separatorHidden;
     [self cl_updateSongMarquees];
 }
 
