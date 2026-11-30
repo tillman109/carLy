@@ -230,6 +230,13 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _nowPlayingButton.configuration = configuration;
     _nowPlayingButton.accessibilityLabel = @"Return to Now Playing";
     _nowPlayingButton.accessibilityHint = @"Closes lyrics and returns to the music player";
+    // Match the native transport icons: dim only while the user holds the
+    // waveform, and restore on release, cancellation or dragging away.
+    [_nowPlayingButton addTarget:self action:@selector(cl_nowPlayingTouchDown:)
+               forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
+    [_nowPlayingButton addTarget:self action:@selector(cl_nowPlayingTouchUp:)
+               forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside |
+                                UIControlEventTouchCancel | UIControlEventTouchDragExit];
     [_nowPlayingButton addTarget:self action:@selector(cl_nowPlayingTapped:)
                forControlEvents:UIControlEventTouchUpInside];
     [self addSubview:_nowPlayingButton];
@@ -551,6 +558,22 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
 #pragma mark - Actions
 
 // UIKit calls these straight from the touch handler, outside every hook: nothing below may raise.
+
+- (void)cl_setNowPlayingPressed:(BOOL)pressed {
+    [UIView animateWithDuration:0.08 delay:0.0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+        _nowPlayingButton.alpha = pressed ? 0.45 : 1.0;
+    } completion:nil];
+}
+
+- (void)cl_nowPlayingTouchDown:(id)sender {
+    [self cl_setNowPlayingPressed:YES];
+}
+
+- (void)cl_nowPlayingTouchUp:(id)sender {
+    [self cl_setNowPlayingPressed:NO];
+}
 
 - (void)cl_nowPlayingTapped:(id)sender {
     CLUISafePerform(@"return to native Now Playing", ^{
