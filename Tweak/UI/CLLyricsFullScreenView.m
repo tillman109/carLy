@@ -29,6 +29,8 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     UIButton *_previousButton;
     UIButton *_playButton;
     UIButton *_nextButton;
+    UIButton *_nowPlayingButton;
+    UIView *_nowPlayingSeparator;
     BOOL _playing;
     /// YES once the host's own play/pause image was handed over; -setPlaying: then stays out of it.
     BOOL _hasHostPlayImage;
@@ -41,6 +43,11 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     CGFloat _hostPlayModeWidth;
     NSLayoutConstraint *_playModeWidthConstraint;
     NSLayoutConstraint *_playModeBottomConstraint;
+    NSLayoutConstraint *_nowPlayingWidthConstraint;
+    NSLayoutConstraint *_transportWidthConstraint;
+    NSLayoutConstraint *_transportToSeparatorConstraint;
+    NSLayoutConstraint *_separatorToNowPlayingConstraint;
+    NSLayoutConstraint *_songToTransportConstraint;
     NSLayoutConstraint *_progressBelowTransportConstraint;
     NSLayoutConstraint *_progressAbovePlayModeConstraint;
     NSLayoutConstraint *_songBelowTransportConstraint;
@@ -79,6 +86,10 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
 
 - (NSArray<UIButton *> *)playModeButtons {
     return @[]; // Compact lyric view has no play-mode row
+}
+
+- (UIButton *)nowPlayingButton {
+    return _nowPlayingButton;
 }
 
 #pragma mark - Building
@@ -161,7 +172,7 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[ _titleLabel, _artistLabel ]];
     text.translatesAutoresizingMaskIntoConstraints = NO;
     text.axis = UILayoutConstraintAxisVertical;
-    text.alignment = UIStackViewAlignmentLeading;
+    text.alignment = UIStackViewAlignmentFill;
     text.spacing = 1.0;
     text.userInteractionEnabled = NO;
     [text setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
@@ -193,23 +204,62 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     // UINavigationController action is intercepted only while full-screen lyrics
     // are active; never add a second back button to this overlay.
 
-    // Compact footer: title/artist and previous/play/next share the first row.
-    // The slim progress line with times sits directly below. No play-mode row.
+    // Approved layout: song/artist on the left, previous/play/next shifted
+    // slightly left, and a small waveform + "Now Playing" pill on the right.
+    // No second back button, no extra row and no loss of lyric viewport height.
     UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[ _previousButton, _playButton, _nextButton ]];
     buttons.translatesAutoresizingMaskIntoConstraints = NO;
     buttons.axis = UILayoutConstraintAxisHorizontal;
     buttons.alignment = UIStackViewAlignmentCenter;
     buttons.distribution = UIStackViewDistributionEqualSpacing;
     [self addSubview:buttons];
+    [NSLayoutConstraint activateConstraints:_transportSizeConstraints];
+
+    _nowPlayingButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    _nowPlayingButton.translatesAutoresizingMaskIntoConstraints = NO;
+    _nowPlayingButton.backgroundColor = UIColor.tertiarySystemFillColor;
+    _nowPlayingButton.layer.cornerRadius = CLLayoutFullScreenNowPlayingHeight / 2.0;
+    _nowPlayingButton.layer.borderWidth = 0.8;
+    _nowPlayingButton.layer.borderColor = UIColor.separatorColor.CGColor;
+    _nowPlayingButton.clipsToBounds = YES;
+    _nowPlayingButton.tintColor = UIColor.labelColor;
+    _nowPlayingButton.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+    [_nowPlayingButton setTitleColor:UIColor.labelColor forState:UIControlStateNormal];
+    UIImage *waveform = CLSymbol(@"waveform", 15.0, UIImageSymbolWeightMedium);
+    [_nowPlayingButton setImage:(waveform ?: CLSymbol(@"music.note", 15.0, UIImageSymbolWeightMedium))
+                      forState:UIControlStateNormal];
+    [_nowPlayingButton setTitle:@"Now Playing" forState:UIControlStateNormal];
+    _nowPlayingButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
+    _nowPlayingButton.contentEdgeInsets = UIEdgeInsetsMake(0.0, 8.0, 0.0, 8.0);
+    _nowPlayingButton.imageEdgeInsets = UIEdgeInsetsMake(0.0, -4.0, 0.0, 4.0);
+    _nowPlayingButton.accessibilityLabel = @"Return to Now Playing";
+    _nowPlayingButton.accessibilityHint = @"Closes lyrics and returns to the music player";
+    [_nowPlayingButton addTarget:self action:@selector(cl_nowPlayingTapped:)
+               forControlEvents:UIControlEventTouchUpInside];
+    [self addSubview:_nowPlayingButton];
+
+    _nowPlayingSeparator = [[UIView alloc] initWithFrame:CGRectZero];
+    _nowPlayingSeparator.translatesAutoresizingMaskIntoConstraints = NO;
+    _nowPlayingSeparator.backgroundColor = [UIColor.separatorColor colorWithAlphaComponent:0.65];
+    _nowPlayingSeparator.userInteractionEnabled = NO;
+    [self addSubview:_nowPlayingSeparator];
 
     _mirrorPlayModeButtons = [NSMutableArray array];
     _sourcePlayModeButtons = @[];
     _playModeStack = nil;
     _hostPlayModeWidth = 0.0;
 
-    // A single compact song + controls row immediately above the timeline.
-    // The song details have their own bounded width so marquees never overlap
-    // transport targets, even with long titles or narrow CarPlay displays.
+    _nowPlayingWidthConstraint = [_nowPlayingButton.widthAnchor
+        constraintEqualToConstant:CLLayoutFullScreenNowPlayingWidth];
+    _transportWidthConstraint = [buttons.widthAnchor
+        constraintEqualToConstant:CLLayoutFullScreenTransportMaxWidth];
+    _transportToSeparatorConstraint = [buttons.trailingAnchor
+        constraintEqualToAnchor:_nowPlayingSeparator.leadingAnchor constant:-CLLayoutFullScreenFooterGap];
+    _separatorToNowPlayingConstraint = [_nowPlayingSeparator.trailingAnchor
+        constraintEqualToAnchor:_nowPlayingButton.leadingAnchor constant:-CLLayoutFullScreenFooterGap];
+    _songToTransportConstraint = [text.trailingAnchor
+        constraintLessThanOrEqualToAnchor:buttons.leadingAnchor constant:-CLLayoutFullScreenFooterGap];
+
     _progressBelowTransportConstraint = [buttons.bottomAnchor constraintEqualToAnchor:_progressRow.topAnchor];
     _songBelowTransportConstraint = [text.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor];
     _lyricsBelowSongConstraint = [_panelView.bottomAnchor constraintEqualToAnchor:buttons.topAnchor];
@@ -228,12 +278,21 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         [self.trailingAnchor constraintEqualToAnchor:_progressRow.trailingAnchor constant:kCLFullScreenRowTrailing],
 
         [buttons.heightAnchor constraintEqualToConstant:kCLFullScreenRowHeight],
-        [buttons.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-CLLayoutFullScreenFooterSideInset],
-        [buttons.widthAnchor constraintEqualToAnchor:self.widthAnchor multiplier:0.34],
+        _transportWidthConstraint,
+        _transportToSeparatorConstraint,
+        [_nowPlayingSeparator.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
+        [_nowPlayingSeparator.heightAnchor constraintEqualToConstant:32.0],
+        [_nowPlayingSeparator.widthAnchor constraintEqualToConstant:CLLayoutFullScreenFooterSeparatorWidth],
+        _separatorToNowPlayingConstraint,
+        [_nowPlayingButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor
+                                                       constant:-CLLayoutFullScreenFooterSideInset],
+        [_nowPlayingButton.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
+        [_nowPlayingButton.heightAnchor constraintEqualToConstant:CLLayoutFullScreenNowPlayingHeight],
+        _nowPlayingWidthConstraint,
         _progressBelowTransportConstraint,
 
         [text.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:CLLayoutFullScreenFooterSideInset],
-        [text.trailingAnchor constraintLessThanOrEqualToAnchor:buttons.leadingAnchor constant:-16.0],
+        _songToTransportConstraint,
         [text.widthAnchor constraintLessThanOrEqualToAnchor:self.widthAnchor multiplier:0.55],
         [text.heightAnchor constraintLessThanOrEqualToConstant:CLLayoutFullScreenSongInfoHeight],
         _songBelowTransportConstraint,
@@ -287,9 +346,32 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
 }
 
 - (void)cl_updateFooterMetrics {
+    CGFloat width = CGRectGetWidth(self.bounds);
     CGFloat scale = CLLayoutFullScreenSpacingScale(CGRectGetHeight(self.bounds));
+    BOOL compact = CLLayoutFullScreenUsesCompactFooter(width);
+    CGFloat gap = CLLayoutFullScreenFooterGapForWidth(width);
     _progressBelowTransportConstraint.constant = -CLLayoutFullScreenCompactGap * scale;
     _lyricsBelowSongConstraint.constant = -CLLayoutFullScreenLyricsGap * scale;
+    _nowPlayingWidthConstraint.constant = CLLayoutFullScreenNowPlayingWidthForWidth(width);
+    _transportWidthConstraint.constant = CLLayoutFullScreenTransportWidthForWidth(width, _buttonHeight);
+    _transportToSeparatorConstraint.constant = -gap;
+    _separatorToNowPlayingConstraint.constant = -gap;
+    _songToTransportConstraint.constant = -gap;
+
+    // Keep the full label on ordinary CarPlay displays. Only extremely narrow
+    // displays use a waveform-only 44pt control, with the same accessibility
+    // label and action. Do not steal another row from the lyrics.
+    NSString *title = compact ? nil : @"Now Playing";
+    if (!CLSameText([_nowPlayingButton titleForState:UIControlStateNormal], title))
+        [_nowPlayingButton setTitle:title forState:UIControlStateNormal];
+    _nowPlayingButton.imageEdgeInsets = compact ? UIEdgeInsetsZero : UIEdgeInsetsMake(0.0, -4.0, 0.0, 4.0);
+    for (UIButton *button in @[ _previousButton, _playButton, _nextButton ]) {
+        for (NSLayoutConstraint *constraint in button.constraints) {
+            if (constraint.firstAttribute == NSLayoutAttributeWidth) {
+                constraint.constant = _buttonHeight + (compact ? 0.0 : kCLFullScreenTransportExtraWidth);
+            }
+        }
+    }
 }
 
 - (void)layoutSubviews {
@@ -371,9 +453,10 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
     [_artistMarquee stop];
 }
 
-/// The native navigation bar owns Back; our overlay offers transport focus only.
+/// The native navigation bar owns Back. Both play/pause and the return pill
+/// remain accessible to CarPlay's focus system.
 - (NSArray<id<UIFocusEnvironment>> *)preferredFocusEnvironments {
-    return @[ _playButton ];
+    return @[ _playButton, _nowPlayingButton ];
 }
 
 #pragma mark - Public API
@@ -479,6 +562,12 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
 #pragma mark - Actions
 
 // UIKit calls these straight from the touch handler, outside every hook: nothing below may raise.
+
+- (void)cl_nowPlayingTapped:(id)sender {
+    CLUISafePerform(@"return to native Now Playing", ^{
+        [self.delegate lyricsFullScreenViewDidRequestClose:self];
+    });
+}
 
 - (CLPlaybackCommand)cl_commandForButton:(id)sender {
     if (sender == _previousButton) return CLPlaybackCommandPreviousTrack;
