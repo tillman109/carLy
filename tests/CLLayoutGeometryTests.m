@@ -299,6 +299,32 @@ static void CLTestPanelFit(void) {
     CL_ASSERT_NEAR(CLLayoutPanelMinimumFontSize, 16.0, 0.01);
 }
 
+static void CLTestFullScreenFooterGeometry(void) {
+    CGRect wide = CGRectMake(0.0, 0.0, 800.0, 480.0);
+    CL_ASSERT_RECT(CLLayoutFullScreenSongInfoRect(wide), 136.0, 444.0, 528.0, 32.0);
+    CL_ASSERT_RECT(CLLayoutFullScreenProgressRect(wide), 27.0, 421.0, 746.0, 14.0);
+    CGRect controls = CLLayoutFullScreenTransportRect(wide);
+    CGRect returnIcon = CLLayoutFullScreenNowPlayingRect(wide);
+    CL_ASSERT_NEAR(CGRectGetWidth(controls), 216.0, 0.5);
+    CL_ASSERT_NEAR(CGRectGetWidth(returnIcon), 44.0, 0.5);
+    CL_ASSERT_NEAR((CGRectGetMinX(controls) + CGRectGetMaxX(returnIcon)) / 2.0, 400.0, 0.5);
+    CL_ASSERT_TRUE(CGRectGetMinX(returnIcon) > CGRectGetMaxX(controls));
+    CL_ASSERT_TRUE(CGRectGetMaxY(CLLayoutFullScreenLyricsRect(wide)) < CGRectGetMinY(controls));
+    CL_ASSERT_TRUE(CGRectGetMaxY(controls) < CGRectGetMinY(CLLayoutFullScreenProgressRect(wide)));
+    CL_ASSERT_TRUE(CGRectGetMaxY(CLLayoutFullScreenProgressRect(wide)) <
+                   CGRectGetMinY(CLLayoutFullScreenSongInfoRect(wide)));
+
+    // A narrow screen retains all four 44pt-sized controls and dock-adjacent metadata.
+    CGRect narrow = CGRectMake(0.0, 0.0, 300.0, 300.0);
+    controls = CLLayoutFullScreenTransportRect(narrow);
+    returnIcon = CLLayoutFullScreenNowPlayingRect(narrow);
+    CL_ASSERT_NEAR((CGRectGetMinX(controls) + CGRectGetMaxX(returnIcon)) / 2.0, 150.0, 0.5);
+    CL_ASSERT_NEAR(CGRectGetWidth(returnIcon), 44.0, 0.5);
+    CL_ASSERT_TRUE(CGRectGetMinX(controls) > 0.0 && CGRectGetMaxX(returnIcon) < 300.0);
+    CL_ASSERT_NEAR(CGRectGetMidX(CLLayoutFullScreenSongInfoRect(narrow)), 150.0, 0.5);
+    CL_ASSERT_NEAR(CGRectGetMaxY(CLLayoutFullScreenSongInfoRect(narrow)), 296.0, 0.5);
+}
+
 static void CLTestPlanEquality(void) {
     CGRect wide = CGRectMake(0, 0, 800, 480);
     CLLayoutPlan a = CLLayoutPlanMake(4, wide, kRatio, YES);
@@ -332,5 +358,6 @@ void CLRunLayoutGeometryTests(void) {
     CLTestDegradedPlans();
     CLTestLyricsSide();
     CLTestPanelFit();
+    CLTestFullScreenFooterGeometry();
     CLTestPlanEquality();
 }
