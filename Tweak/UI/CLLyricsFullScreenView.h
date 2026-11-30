@@ -1,12 +1,12 @@
 // Owned by the UI slice. The full-screen lyrics view opened from the native microphone
-// uses a compact two-row footer: title/artist beside previous/play/next, with
-// elapsed/progress/remaining below. The host's original top-left back button
-// returns to native Now Playing while lyrics are open.
+// uses a compact two-row footer: title/artist beside previous/play/next and
+// a small waveform + Now Playing pill; elapsed/progress/remaining below.
+// The host's original top-left Back retains normal CarPlay navigation.
 // The host's player stays underneath and resumes without a navigation transition.
 //
 // UIKit/QuartzCore. Main thread only. Lyrics touch controls are opt-in; the inner table stays
-// non-focusable to preserve CarPlay rotary controls. Only three transport buttons
-// belong to this overlay; no duplicate back control is drawn.
+// non-focusable to preserve CarPlay rotary controls. Three transport buttons and
+// one compact Now Playing return pill belong to this overlay.
 #import <UIKit/UIKit.h>
 #import "Core/CLNowPlayingSource.h"
 #import "UI/CLLyricsPanelView.h"
@@ -16,6 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
 @class CLLyricsFullScreenView;
 
 @protocol CLLyricsFullScreenViewDelegate <NSObject>
+/// Compact Now Playing pill tapped: close only the lyric overlay, preserving playback.
+- (void)lyricsFullScreenViewDidRequestClose:(CLLyricsFullScreenView *)view;
 /// Previous, play/pause or next saw `events`: UIControlEventTouchDown when a touch starts, then
 /// UIControlEventTouchUpInside once it ends (inside, outside or cancelled). The customizer forwards
 /// both to the host's own transport button, which is exactly how CarPlay's player tells a tap from
@@ -36,6 +38,8 @@ FOUNDATION_EXPORT UIButton *CLMakeHostStyleButton(BOOL prefersWhite);
 @property (nonatomic, readonly) CLLyricsPanelView *panelView;
 /// Previous, play/pause, next — in that order (native Back is outside this view).
 @property (nonatomic, readonly) NSArray<UIButton *> *controlButtons;
+/// Waveform + Now Playing return pill, to the right of the transport controls.
+@property (nonatomic, readonly) UIButton *nowPlayingButton;
 /// Empty for the compact footer; no shuffle/repeat/play-mode row.
 @property (nonatomic, readonly) NSArray<UIButton *> *playModeButtons;
 
