@@ -2046,8 +2046,11 @@ static void TestMicrophoneAndFullScreen(void) {
     EXPECT(fullScreen.controlButtons.count == 3 && [fullScreen.controlButtons[1].accessibilityLabel length] > 0,
            "full screen: previous, play/pause, next preserved");
     EXPECT([fullScreen.nowPlayingButton.accessibilityLabel isEqualToString:@"Return to Now Playing"] &&
-           [fullScreen.nowPlayingButton.configuration.title isEqualToString:@"Now Playing"],
-           "full screen: waveform pill clearly identifies Now Playing");
+           fullScreen.nowPlayingButton.configuration.title.length == 0 &&
+           fullScreen.nowPlayingButton.configuration.image != nil &&
+           fabs(fullScreen.nowPlayingButton.layer.borderWidth) < 0.01 &&
+           [fullScreen.nowPlayingButton.backgroundColor isEqual:UIColor.clearColor],
+           "full screen: standalone waveform has no circular pill or label");
     EXPECT(fullScreen.playModeButtons.count == 0,
            "full screen: compact footer removes all five playback-mode controls");
 
@@ -2060,12 +2063,13 @@ static void TestMicrophoneAndFullScreen(void) {
            "full screen: three transport buttons stay ordered in compact footer");
     CGRect returnRect = RootFrame(fullScreen.nowPlayingButton, vc);
     EXPECT(CGRectGetMinX(returnRect) >= CGRectGetMaxX(nextRect) &&
-           CGRectGetMaxX(returnRect) <= 800.5 && CGRectGetHeight(returnRect) >= 44.0,
-           "full screen: Now Playing pill sits to the right of all transport buttons");
+           CGRectGetMaxX(returnRect) <= 800.5 && CGRectGetHeight(returnRect) >= 44.0 &&
+           fabs(CGRectGetWidth(returnRect) - 44.0) < 0.5,
+           "full screen: 44pt Now Playing icon sits to the right of all transport buttons");
     NSArray *focus = [fullScreen preferredFocusEnvironments];
     EXPECT(focus.count == 2 && focus[0] == fullScreen.controlButtons[1] &&
            focus[1] == fullScreen.nowPlayingButton,
-           "full screen: play/pause and return pill both support CarPlay focus");
+           "full screen: play/pause and return icon both support CarPlay focus");
     CLLyricsPanelView *sidePanel = nil;
     for (CLLyricsPanelView *candidate in PanelsIn(vc.view)) {
         if (candidate != fullScreen.panelView) sidePanel = candidate;
@@ -2197,12 +2201,12 @@ static void TestMicrophoneAndFullScreen(void) {
     [fullScreen setProgressHidden:NO];
     EXPECT(!fullScreen.progressView.isHidden, "full screen: and shows it again");
 
-    // The dedicated waveform pill closes carLy without touching the host's
+    // The dedicated waveform icon closes carLy without touching the host's
     // navigation controller, so CarPlay's original top-left Back stays native.
     Tap(fullScreen.nowPlayingButton);
     Pump(); Layout(vc);
     EXPECT(!customizer.isFullScreen && !npv.isHidden && ForeignViewCount(vc.view) == 0,
-           "full screen: Now Playing pill restores native player (%lu foreign)",
+           "full screen: Now Playing icon restores native player (%lu foreign)",
            (unsigned long)ForeignViewCount(vc.view));
 
     // A screen no split fits (the stock screen, effective 0) still gets the microphone and full screen.
