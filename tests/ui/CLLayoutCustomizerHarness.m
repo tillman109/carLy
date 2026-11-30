@@ -2201,6 +2201,21 @@ static void TestMicrophoneAndFullScreen(void) {
     [fullScreen setProgressHidden:NO];
     EXPECT(!fullScreen.progressView.isHidden, "full screen: and shows it again");
 
+    // Pressing dims just the waveform without changing its hit target or
+    // navigating. Drag-out, drag-in, and cancellation restore the right state.
+    [fullScreen.nowPlayingButton sendActionsForControlEvents:UIControlEventTouchDown];
+    EXPECT(fabs(fullScreen.nowPlayingButton.alpha - 0.45) < 0.01,
+           "full screen: Now Playing waveform dims while held");
+    [fullScreen.nowPlayingButton sendActionsForControlEvents:UIControlEventTouchDragExit];
+    EXPECT(fabs(fullScreen.nowPlayingButton.alpha - 1.0) < 0.01,
+           "full screen: Now Playing waveform restores on drag exit");
+    [fullScreen.nowPlayingButton sendActionsForControlEvents:UIControlEventTouchDragEnter];
+    EXPECT(fabs(fullScreen.nowPlayingButton.alpha - 0.45) < 0.01,
+           "full screen: Now Playing waveform dims again on drag enter");
+    [fullScreen.nowPlayingButton sendActionsForControlEvents:UIControlEventTouchCancel];
+    EXPECT(fabs(fullScreen.nowPlayingButton.alpha - 1.0) < 0.01 && customizer.isFullScreen,
+           "full screen: cancelled Now Playing press restores icon without closing lyrics");
+
     // The dedicated waveform icon closes carLy without touching the host's
     // navigation controller, so CarPlay's original top-left Back stays native.
     Tap(fullScreen.nowPlayingButton);
