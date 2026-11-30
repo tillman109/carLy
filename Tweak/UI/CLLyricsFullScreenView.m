@@ -200,9 +200,9 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     // buttonHeight refresh must NEVER resize the 44 x 26 play-mode microphone.
     _transportSizeConstraints = [sizes copy];
 
-    // Navigation belongs to CarPlay's original top-left back button. The host's
-    // UINavigationController action is intercepted only while full-screen lyrics
-    // are active; never add a second back button to this overlay.
+    // Navigation belongs to CarPlay's original top-left back button. Leave its
+    // UINavigationController action untouched and use the dedicated return pill
+    // to reveal native Now Playing without a navigation transition.
 
     // Approved layout: song/artist on the left, previous/play/next shifted
     // slightly left, and a small waveform + "Now Playing" pill on the right.
@@ -421,8 +421,6 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
 /// Where the song is now (interpolated from the last MediaRemote sample), on the bar and in the
 /// two times; hidden while the length is unknown (radio, some ads).
 - (void)cl_updateProgress {
-    // Playback-mode state changes (shuffle / repeat) may not trigger a track
-    // update, so keep these mirrored button states fresh independently.
     CLPlaybackState *state = _playbackState;
     NSTimeInterval duration = state.duration;
     BOOL known = duration > 0.0 && isfinite(duration);
