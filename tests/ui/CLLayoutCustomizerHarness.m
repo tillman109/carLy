@@ -2045,8 +2045,9 @@ static void TestMicrophoneAndFullScreen(void) {
     EXPECT(npv.isHidden, "full screen: the host's Now Playing view is hidden under it");
     EXPECT(fullScreen.controlButtons.count == 3 && [fullScreen.controlButtons[1].accessibilityLabel length] > 0,
            "full screen: previous, play/pause, next preserved");
-    EXPECT([fullScreen.nowPlayingButton.accessibilityLabel isEqualToString:@"Return to Now Playing"],
-           "full screen: compact waveform pill clearly identifies Now Playing");
+    EXPECT([fullScreen.nowPlayingButton.accessibilityLabel isEqualToString:@"Return to Now Playing"] &&
+           [fullScreen.nowPlayingButton.configuration.title isEqualToString:@"Now Playing"],
+           "full screen: waveform pill clearly identifies Now Playing");
     EXPECT(fullScreen.playModeButtons.count == 0,
            "full screen: compact footer removes all five playback-mode controls");
 
@@ -2220,7 +2221,7 @@ static void TestMicrophoneAndFullScreen(void) {
     CLLyricsFullScreenView *narrowFullScreen = fullScreens.firstObject;
     Layout(vc);
     EXPECT(CGRectGetWidth(narrowFullScreen.nowPlayingButton.bounds) >= 43.0 &&
-           [narrowFullScreen.nowPlayingButton titleForState:UIControlStateNormal].length == 0,
+           narrowFullScreen.nowPlayingButton.configuration.title.length == 0,
            "300x300: narrow screen keeps an accessible waveform-only return control");
 
     // Detaching in full screen restores everything.
