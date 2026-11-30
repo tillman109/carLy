@@ -222,16 +222,24 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _nowPlayingButton.layer.borderWidth = 0.8;
     _nowPlayingButton.layer.borderColor = UIColor.separatorColor.CGColor;
     _nowPlayingButton.clipsToBounds = YES;
-    _nowPlayingButton.tintColor = UIColor.labelColor;
-    _nowPlayingButton.titleLabel.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
-    [_nowPlayingButton setTitleColor:UIColor.labelColor forState:UIControlStateNormal];
+    // UIButtonConfiguration is supported on iOS 15+ (including our iOS 16
+    // target). The legacy contentEdgeInsets/imageEdgeInsets properties are
+    // deprecated and treated as errors by the Xcode 16.4 build.
     UIImage *waveform = CLSymbol(@"waveform", 15.0, UIImageSymbolWeightMedium);
-    [_nowPlayingButton setImage:(waveform ?: CLSymbol(@"music.note", 15.0, UIImageSymbolWeightMedium))
-                      forState:UIControlStateNormal];
-    [_nowPlayingButton setTitle:@"Now Playing" forState:UIControlStateNormal];
-    _nowPlayingButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentCenter;
-    _nowPlayingButton.contentEdgeInsets = UIEdgeInsetsMake(0.0, 8.0, 0.0, 8.0);
-    _nowPlayingButton.imageEdgeInsets = UIEdgeInsetsMake(0.0, -4.0, 0.0, 4.0);
+    UIButtonConfiguration *configuration = [UIButtonConfiguration plainButtonConfiguration];
+    configuration.title = @"Now Playing";
+    configuration.image = waveform ?: CLSymbol(@"music.note", 15.0, UIImageSymbolWeightMedium);
+    configuration.imagePlacement = NSDirectionalRectEdgeLeading;
+    configuration.imagePadding = 8.0;
+    configuration.contentInsets = NSDirectionalEdgeInsetsMake(0.0, 8.0, 0.0, 8.0);
+    configuration.baseForegroundColor = UIColor.labelColor;
+    configuration.titleTextAttributesTransformer =
+        ^NSDictionary<NSAttributedStringKey, id> *(NSDictionary<NSAttributedStringKey, id> *attributes) {
+            NSMutableDictionary<NSAttributedStringKey, id> *updated = [attributes mutableCopy];
+            updated[NSFontAttributeName] = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+            return updated;
+        };
+    _nowPlayingButton.configuration = configuration;
     _nowPlayingButton.accessibilityLabel = @"Return to Now Playing";
     _nowPlayingButton.accessibilityHint = @"Closes lyrics and returns to the music player";
     [_nowPlayingButton addTarget:self action:@selector(cl_nowPlayingTapped:)
@@ -362,11 +370,14 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     // displays use a waveform-only 44pt control, with the same accessibility
     // label and action. Do not steal another row from the lyrics.
     NSString *title = compact ? nil : @"Now Playing";
-    if (!CLSameText([_nowPlayingButton titleForState:UIControlStateNormal], title))
-        [_nowPlayingButton setTitle:title forState:UIControlStateNormal];
-    UIEdgeInsets insets = compact ? UIEdgeInsetsZero : UIEdgeInsetsMake(0.0, -4.0, 0.0, 4.0);
-    if (!UIEdgeInsetsEqualToEdgeInsets(_nowPlayingButton.imageEdgeInsets, insets))
-        _nowPlayingButton.imageEdgeInsets = insets;
+    CGFloat imagePadding = compact ? 0.0 : 8.0;
+    UIButtonConfiguration *configuration = _nowPlayingButton.configuration;
+    if (!CLSameText(configuration.title, title) ||
+        fabs(configuration.imagePadding - imagePadding) > 0.1) {
+        configuration.title = title;
+        configuration.imagePadding = imagePadding;
+        _nowPlayingButton.configuration = configuration;
+    }
     CGFloat buttonWidth = _buttonHeight + (compact ? 0.0 : kCLFullScreenTransportExtraWidth);
     for (UIButton *button in @[ _previousButton, _playButton, _nextButton ]) {
         for (NSLayoutConstraint *constraint in button.constraints) {
