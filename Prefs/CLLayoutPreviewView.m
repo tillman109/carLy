@@ -491,14 +491,34 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
         CLFillRoundedRect(context, fill, thickness / 2.0, white);
     }
     CGRect row = CLLayoutFullScreenRowRect(safe);
-    CGFloat buttonWidth = CGRectGetWidth(row) * 0.34;
-    CGFloat first = CGRectGetMaxX(row) - buttonWidth;
+    CGRect transport = CLLayoutFullScreenTransportRect(safe);
+    CGRect pill = CLLayoutFullScreenNowPlayingRect(safe);
+    BOOL compact = CLLayoutFullScreenUsesCompactFooter(CGRectGetWidth(safe));
+    CGFloat buttonWidth = CLLayoutHostTransportSmall + (compact ? 0.0 : 20.0);
+    CGFloat gap = MAX(0.0, (CGRectGetWidth(transport) - 3.0 * buttonWidth) / 2.0);
     NSArray<NSString *> *symbols = @[ @"backward.fill", @"pause.fill", @"forward.fill" ];
     for (NSUInteger i = 0; i < symbols.count; i++) {
-        CGFloat x = first + buttonWidth * (CGFloat)i / 2.0;
+        CGFloat x = CGRectGetMinX(transport) + buttonWidth / 2.0 + (CGFloat)i * (buttonWidth + gap);
         CGRect slot = CGRectMake(x - 22.0, CGRectGetMidY(row) - 22.0, 44.0, 44.0);
         if (_card) CLFillCircle(context, CGPointMake(x, CGRectGetMidY(row)), 4.0, white);
         else CLDrawSymbol(symbols[i], slot, 19.0, UIImageSymbolWeightSemibold, white);
+    }
+    CGFloat footerGap = CLLayoutFullScreenFooterGapForWidth(CGRectGetWidth(safe));
+    CGRect divider = CGRectMake(CGRectGetMinX(pill) - footerGap - CLLayoutFullScreenFooterSeparatorWidth,
+                               CGRectGetMidY(row) - 16.0, CLLayoutFullScreenFooterSeparatorWidth, 32.0);
+    CLFillRoundedRect(context, divider, 0.0, [UIColor colorWithWhite:1.0 alpha:0.25]);
+    CLFillRoundedRect(context, pill, CLLayoutFullScreenNowPlayingHeight / 2.0,
+                      [UIColor colorWithWhite:1.0 alpha:0.13]);
+    if (!_card) {
+        CGFloat iconWidth = 22.0;
+        CGFloat iconX = compact ? CGRectGetMidX(pill) - iconWidth / 2.0 : CGRectGetMinX(pill) + 12.0;
+        CLDrawSymbol(@"waveform", CGRectMake(iconX, CGRectGetMidY(pill) - 12.0, iconWidth, 24.0),
+                     15.0, UIImageSymbolWeightMedium, white);
+        if (!compact) {
+            CLDrawText(@"Now Playing", CGRectMake(CGRectGetMinX(pill) + 38.0, CGRectGetMidY(pill) - 11.0,
+                                                  CGRectGetWidth(pill) - 44.0, 22.0),
+                       [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold], white, NSTextAlignmentCenter);
+        }
     }
     CGRect info = CLLayoutFullScreenSongInfoRect(safe);
     if (_card) {
