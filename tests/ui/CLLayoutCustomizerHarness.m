@@ -2066,6 +2066,8 @@ static void TestMicrophoneAndFullScreen(void) {
            CGRectGetMaxX(returnRect) <= 800.5 && CGRectGetHeight(returnRect) >= 44.0 &&
            fabs(CGRectGetWidth(returnRect) - 44.0) < 0.5,
            "full screen: 44pt Now Playing icon sits to the right of all transport buttons");
+    EXPECT(fabs(CGRectGetMidX(CGRectUnion(prevRect, returnRect)) - 400.0) < 2.0,
+           "full screen: transport and Now Playing controls are centred together");
     NSArray *focus = [fullScreen preferredFocusEnvironments];
     EXPECT(focus.count == 2 && focus[0] == fullScreen.controlButtons[1] &&
            focus[1] == fullScreen.nowPlayingButton,
@@ -2090,7 +2092,8 @@ static void TestMicrophoneAndFullScreen(void) {
     NSString *longTitle = [@"Sometimes You're The Hammer, Sometimes You're The Nail "
                            stringByAppendingString:@"Sometimes You're The Hammer, Sometimes You're The Nail"];
     NSString *longArtist = [@"A Day To Remember, Another Very Long Artist Name "
-                            stringByAppendingString:@"A Day To Remember, Another Very Long Artist Name"];
+                            stringByAppendingString:@"A Day To Remember, Another Very Long Artist Name "
+                                                      "A Day To Remember, Another Very Long Artist Name"];
     [fullScreen setTitle:longTitle artist:longArtist];
     [fullScreen setNeedsLayout];
     Layout(vc);
@@ -2107,14 +2110,8 @@ static void TestMicrophoneAndFullScreen(void) {
     }
     EXPECT(songStack != nil, "full screen: song-details stack found");
     if (songStack) {
-        // Real CarPlay's song-details strip is narrow; the fake 800pt simulator
-        // leaves enough width for ordinary text, which incorrectly made these
-        // animation assertions fail despite working on the actual screen.
-        songStack.clipsToBounds = YES;
-        NSLayoutConstraint *narrowSongDetails =
-            [songStack.widthAnchor constraintLessThanOrEqualToConstant:185.0];
-        narrowSongDetails.priority = 999;
-        narrowSongDetails.active = YES;
+        // Long strings exceed the centred metadata's real fixed-width viewport.
+        // No artificial narrow constraint is needed, or wanted, in this layout.
         [fullScreen setNeedsLayout];
         Layout(vc);
         [songStack layoutIfNeeded];
@@ -2124,6 +2121,14 @@ static void TestMicrophoneAndFullScreen(void) {
 
         UILabel *song = (UILabel *)songStack.arrangedSubviews[0];
         UILabel *artist = (UILabel *)songStack.arrangedSubviews[1];
+        CGRect songInfoRect = RootFrame(songStack, vc);
+        EXPECT(fabs(CGRectGetMidX(songInfoRect) - 400.0) < 1.0 &&
+               CGRectGetMaxY(songInfoRect) >= 475.0 &&
+               fabs(CGRectGetWidth(songInfoRect) - 528.0) < 1.0 &&
+               song.textAlignment == NSTextAlignmentCenter &&
+               artist.textAlignment == NSTextAlignmentCenter &&
+               song.font.pointSize < 16.0 && artist.font.pointSize < 13.0,
+               "full screen: smaller song and artist names are centred next to the dock");
         BOOL songScrolling = NO, artistScrolling = NO;
         for (CALayer *sublayer in song.layer.sublayers) {
             if (sublayer.contents && [sublayer animationForKey:@"cl-song-scroll"])
@@ -2177,7 +2182,7 @@ static void TestMicrophoneAndFullScreen(void) {
                "full screen: %s sits under the lyrics", button.accessibilityLabel.UTF8String);
     }
 
-    // Timeline below the shared song/transport row; lyrics get the extra height.
+    // Transport sits above the timeline; smaller song details sit below it near the dock.
     EXPECT(fullScreen.progressView.isHidden, "full screen: no progress line without a song length");
     CLPlaybackState *playing = [[CLPlaybackState alloc] initWithTitle:@"Song" artist:@"Artist" album:nil duration:200.0
                                                           elapsedTime:50.0 timestamp:[NSDate date] playbackRate:0.0
@@ -2191,8 +2196,9 @@ static void TestMicrophoneAndFullScreen(void) {
     EXPECT(!fullScreen.progressView.isHidden && CGRectGetHeight(progress) <= 14.5 &&
            CGRectGetWidth(progress) > 700.0 &&
            CGRectGetMaxY(lyricsFrame) < CGRectGetMinY(transport) &&
-           CGRectGetMaxY(transport) < CGRectGetMinY(progress),
-           "full screen: compact footer order lyrics, song/transport, timeline");
+           CGRectGetMaxY(transport) < CGRectGetMinY(progress) &&
+           songStack != nil && CGRectGetMinY(RootFrame(songStack, vc)) > CGRectGetMaxY(progress),
+           "full screen: footer order lyrics, centred controls, timeline, song details");
     NSArray<UILabel *> *times = LabelsIn(fullScreen.progressView);
     EXPECT(times.count == 2 && [times.firstObject.text isEqualToString:@"0:50"] && [times.lastObject.text isEqualToString:@"-2:30"],
            "full screen: elapsed and remaining (%s / %s)", times.firstObject.text.UTF8String, times.lastObject.text.UTF8String);
