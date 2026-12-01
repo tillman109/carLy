@@ -430,6 +430,12 @@ static BOOL sHostColumnHooksInstalled = NO;
     /// The stack and play-mode view the microphone was added to (the host owns both).
     __weak UIStackView *_micStack;
     __weak UIView *_micPlayModeView;
+    // The host hard-limits each play-mode button to 44pt. Draw a Lyrics pill
+    // behind the original slot and add a tappable label beside it instead of
+    // widening the host button or shifting any neighbouring controls.
+    UIView *_lyricsPillBackground;
+    UILabel *_lyricsPillLabel;
+    NSArray<NSLayoutConstraint *> *_lyricsPillConstraints;
     BOOL _fullScreen;
     CLLyricsFullScreenView *_fullScreenView;
     NSArray<NSLayoutConstraint *> *_fullScreenConstraints;
@@ -1045,6 +1051,71 @@ static void CLUpdatePlayModeLayout(UIView *playMode) {
     _micStack = stack;
     _micPlayModeView = playMode;
     if (changed) CLUpdatePlayModeLayout(playMode);
+    [self cl_installLyricsPillInPlayMode:playMode stack:stack button:button];
+}
+
+// The original 44pt CarPlay button stays in its host-owned final stack slot.
+// Its image remains visible and focusable; these two sibling views extend only
+// the presentation and touch target to the right (the neighbouring icons do not move).
+- (void)cl_installLyricsPillInPlayMode:(UIView *)playMode
+                                stack:(UIStackView *)stack
+                               button:(UIButton *)button {
+    if (!_lyricsPillBackground || _lyricsPillBackground.superview != playMode ||
+        !_lyricsPillLabel || _lyricsPillLabel.superview != playMode) {
+        [self cl_removeLyricsPill];
+
+        UIView *background = [[UIView alloc] initWithFrame:CGRectZero];
+        background.translatesAutoresizingMaskIntoConstraints = NO;
+        background.backgroundColor = UIColor.tertiarySystemFillColor;
+        background.layer.cornerRadius = 17.0;
+        background.clipsToBounds = YES;
+        background.userInteractionEnabled = NO;
+        [playMode insertSubview:background belowSubview:stack];
+
+        UILabel *label = [[UILabel alloc] initWithFrame:CGRectZero];
+        label.translatesAutoresizingMaskIntoConstraints = NO;
+        label.text = @"Lyrics";
+        label.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold];
+        label.textColor = UIColor.labelColor;
+        label.textAlignment = NSTextAlignmentLeft;
+        label.userInteractionEnabled = YES;
+        label.isAccessibilityElement = NO; // the original 44pt host control owns focus
+        UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc]
+            initWithTarget:self action:@selector(cl_microphoneTapped:)];
+        [label addGestureRecognizer:tap];
+        [playMode addSubview:label];
+
+        // The bubble remains centred in the host's existing 44pt slot.
+        // Only the background and title reach into the unused space to its right.
+        _lyricsPillConstraints = @[
+            [background.leadingAnchor constraintEqualToAnchor:button.leadingAnchor constant:-4.0],
+            [background.centerYAnchor constraintEqualToAnchor:button.centerYAnchor],
+            [background.widthAnchor constraintEqualToConstant:114.0],
+            [background.heightAnchor constraintEqualToConstant:34.0],
+            [label.leadingAnchor constraintEqualToAnchor:button.trailingAnchor constant:4.0],
+            [label.centerYAnchor constraintEqualToAnchor:button.centerYAnchor],
+            [label.widthAnchor constraintEqualToConstant:56.0],
+            [label.heightAnchor constraintEqualToConstant:30.0],
+        ];
+        [NSLayoutConstraint activateConstraints:_lyricsPillConstraints];
+        _lyricsPillBackground = background;
+        _lyricsPillLabel = label;
+    }
+    // Some side-by-side and very narrow displays cannot accommodate text
+    // after the final icon. Retain the original icon-only control there.
+    BOOL enoughRoom = CGRectGetWidth(playMode.bounds) < 1.0 ||
+                      CGRectGetWidth(playMode.bounds) >= 440.0;
+    _lyricsPillBackground.hidden = !enoughRoom;
+    _lyricsPillLabel.hidden = !enoughRoom;
+}
+
+- (void)cl_removeLyricsPill {
+    if (_lyricsPillConstraints.count) [NSLayoutConstraint deactivateConstraints:_lyricsPillConstraints];
+    [_lyricsPillLabel removeFromSuperview];
+    [_lyricsPillBackground removeFromSuperview];
+    _lyricsPillConstraints = nil;
+    _lyricsPillLabel = nil;
+    _lyricsPillBackground = nil;
 }
 
 /// The outlined lyrics-bubble symbol at the height of the host's own play-mode icons
@@ -1088,6 +1159,7 @@ static void CLUpdatePlayModeLayout(UIView *playMode) {
 }
 
 - (void)cl_removeMicrophoneButton {
+    [self cl_removeLyricsPill];
     UIButton *button = _micButton;
     if (!button.superview) return;
     UIStackView *stack = _micStack;
