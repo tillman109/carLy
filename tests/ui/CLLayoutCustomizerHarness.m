@@ -1985,7 +1985,12 @@ static void TestMicrophoneAndFullScreen(void) {
 
     UIButton *mic = customizer.microphoneButton;
     EXPECT(mic && stack.arrangedSubviews.count == 6 && stack.arrangedSubviews.lastObject == mic && !mic.isHidden,
-           "microphone: last in the host's row, five visible (%lu)", (unsigned long)stack.arrangedSubviews.count);
+           "Lyrics: new icon occupies original far-right host slot (%lu)", (unsigned long)stack.arrangedSubviews.count);
+    EXPECT([mic.accessibilityLabel isEqualToString:@"Lyrics"] &&
+           [mic.accessibilityHint isEqualToString:@"Opens full-screen lyrics"] &&
+           [mic imageForState:UIControlStateNormal] != nil &&
+           [mic imageForState:UIControlStateNormal].renderingMode == UIImageRenderingModeAlwaysTemplate,
+           "Lyrics: accessible, regular template icon without changing host controls");
     EXPECT(playMode->_layoutUpdates > updatesBefore, "microphone: the host's own layout sized it");
     Layout(vc);
     EXPECT(fabs(CGRectGetWidth(stack.frame) - 284.0) < 0.5 && fabs(CGRectGetWidth(mic.frame) - 44.0) < 0.5,
