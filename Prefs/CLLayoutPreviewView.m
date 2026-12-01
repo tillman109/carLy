@@ -451,18 +451,34 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
         CLFillRoundedRect(context, elapsed, thickness / 2.0, [UIColor colorWithWhite:1.0 alpha:0.9]);
     }
 
-    // Play-mode row: host buttons, followed by the outlined Lyrics bubble
-    // in the original far-right slot (host spacing unchanged; dots at card size).
+    // Keep every host button at its original centre. The Lyrics pill extends
+    // right from the final icon rather than widening or recentering the stack.
     NSMutableArray<NSString *> *symbols = [@[ @"plus.circle", @"shuffle", @"repeat", @"dot.radiowaves.left.and.right" ] mutableCopy];
-    if (CLPreviewOffersFullScreen(model)) [symbols addObject:@"text.bubble"];
+    BOOL lyricsVisible = CLPreviewOffersFullScreen(model);
+    if (lyricsVisible) [symbols addObject:@"text.bubble"];
     CGFloat buttonWidth = _card ? 20.0 : 40.0, gap = _card ? 8.0 : 16.0;
     CGFloat rowWidth = (CGFloat)symbols.count * buttonWidth + (CGFloat)(symbols.count - 1) * gap;
     CGFloat x = CGRectGetMidX(playMode) - rowWidth / 2.0;
+    CGRect lyricsSlot = CGRectMake(x + (CGFloat)(symbols.count - 1) * (buttonWidth + gap),
+                                  CGRectGetMinY(playMode), buttonWidth, CGRectGetHeight(playMode));
+    BOOL showPill = lyricsVisible && !_card && CGRectGetWidth(playMode) >= 440.0;
+    if (showPill) {
+        CGRect pill = CGRectMake(CGRectGetMinX(lyricsSlot) - 4.0,
+                                 CGRectGetMidY(lyricsSlot) - 17.0, 114.0, 34.0);
+        CLFillRoundedRect(context, pill, 17.0, UIColor.tertiarySystemFillColor);
+    }
     for (NSString *symbol in symbols) {
         CGRect slot = CGRectMake(x, CGRectGetMinY(playMode), buttonWidth, CGRectGetHeight(playMode));
         if (_card) CLFillCircle(context, CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot)), 3.0, [UIColor colorWithWhite:1.0 alpha:0.6]);
         else CLDrawSymbol(symbol, slot, 15.0, UIImageSymbolWeightRegular, [UIColor colorWithWhite:1.0 alpha:0.85]);
         x += buttonWidth + gap;
+    }
+    if (showPill) {
+        CGRect labelRect = CGRectMake(CGRectGetMaxX(lyricsSlot) + 4.0,
+                                      CGRectGetMidY(lyricsSlot) - 15.0, 56.0, 30.0);
+        CLDrawText(@"Lyrics", labelRect,
+                   [UIFont systemFontOfSize:14.0 weight:UIFontWeightSemibold],
+                   UIColor.labelColor, NSTextAlignmentLeft);
     }
 }
 
