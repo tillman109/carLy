@@ -425,7 +425,7 @@ static BOOL sHostColumnHooksInstalled = NO;
     BOOL _loggedPlacementFailure;
     BOOL _scheduledEdgeProbe;
 
-    // Full-screen lyrics (0.7.0): our microphone in the host's play-mode row opens them.
+    // Full-screen lyrics: our outlined Lyrics icon in the host's final play-mode slot opens them.
     UIButton *_micButton;
     /// The stack and play-mode view the microphone was added to (the host owns both).
     __weak UIStackView *_micStack;
@@ -436,7 +436,7 @@ static BOOL sHostColumnHooksInstalled = NO;
     /// YES while *we* hid the host's Now Playing view under the full-screen lyrics.
     BOOL _nowPlayingHiddenByUs;
     BOOL _savedNowPlayingHidden;
-    /// The microphone glyph, rendered at the height of the host's play-mode icons.
+    /// Outlined lyrics-bubble glyph, rendered at the height of the host's play-mode icons.
     UIImage *_micImage;
     CGFloat _micImageHeight;
     /// The transport button held down on the full-screen view right now (-1: none). The host got
@@ -982,9 +982,9 @@ static BOOL sHostColumnHooksInstalled = NO;
 
 #pragma mark - Full-screen lyrics (0.7.0)
 
-/// Whether this screen offers the microphone: the tweak and the Lyrics Button on, an app lyrics are
-/// on for, and that app is the one playing. Independent of the layout — Layout Off included since
-/// 0.8.2: Off keeps CarPlay's own screen, and the microphone is the only lyrics left on it.
+/// Whether this screen offers the Lyrics button: the tweak and the Lyrics Button on, an app
+/// lyrics are on for, and that app is the one playing. Independent of the layout:
+/// Layout Off retains the native screen with the Lyrics button in the final slot.
 - (BOOL)cl_microphoneAllowed {
     if (!_attached || !_prefEnabled || !_showLyricsButton) return NO;
     NSString *bundleIdentifier = CLScreenBundleIdentifier(_viewController);
@@ -1006,7 +1006,7 @@ static void CLUpdatePlayModeLayout(UIView *playMode) {
     ((void (*)(id, SEL))objc_msgSend)(playMode, selector);
 }
 
-/// Adds (or keeps, last and visible) our microphone in the host's play-mode row, or takes it out.
+/// Adds (or keeps, last and visible) our Lyrics icon in the host's play-mode row, or takes it out.
 - (void)cl_applyMicrophoneButton {
     UIView *playMode = CLViewOrNil(CLIvar(_nowPlayingView, @"_playModeControlView"));
     id stackValue = CLIvar(playMode, @"_stackView");
@@ -1021,6 +1021,7 @@ static void CLUpdatePlayModeLayout(UIView *playMode) {
         // which CarPlay draws on a dark platter.
         UIButton *button = CLMakeHostStyleButton(NO);
         button.accessibilityLabel = @"Lyrics";
+        button.accessibilityHint = @"Opens full-screen lyrics";
         [button addTarget:self action:@selector(cl_microphoneTapped:) forControlEvents:UIControlEventTouchUpInside];
         _micButton = button;
     }
@@ -1046,9 +1047,9 @@ static void CLUpdatePlayModeLayout(UIView *playMode) {
     if (changed) CLUpdatePlayModeLayout(playMode);
 }
 
-/// The microphone glyph at the height of the host's own play-mode icons (the first visible host
-/// button in the row with an image), in the regular weight of CarPlay's outline icons. Cached per
-/// height; 18 pt tall when the row has nothing to measure.
+/// The outlined lyrics-bubble symbol at the height of the host's own play-mode icons
+/// (the first visible host button with an image), in CarPlay's regular weight.
+/// Cached per height; 18pt tall when the row has nothing to measure.
 - (UIImage *)cl_microphoneImageMatchingStack:(UIStackView *)stack {
     CGFloat target = 0.0;
     for (UIView *view in stack.arrangedSubviews) {
@@ -1062,18 +1063,27 @@ static void CLUpdatePlayModeLayout(UIView *playMode) {
     if (target <= 0.0) target = 18.0;
     if (_micImage && fabs(_micImageHeight - target) < 0.5) return _micImage;
 
-    UIImage *probe = [UIImage systemImageNamed:@"mic"
-                             withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17.0
-                                                                                              weight:UIImageSymbolWeightRegular]];
+    // SF Symbol text.bubble matches the approved outlined Lyrics icon.
+    // Unlike a filled pill, it inherits the host's foreground colour and stays
+    // exactly where the original microphone was placed.
+    NSString *symbolName = @"text.bubble";
+    UIImageSymbolConfiguration *probeConfig =
+        [UIImageSymbolConfiguration configurationWithPointSize:17.0 weight:UIImageSymbolWeightRegular];
+    UIImage *probe = [UIImage systemImageNamed:symbolName withConfiguration:probeConfig];
+    if (!probe) {
+        symbolName = @"text.alignleft"; // Safe fallback for missing symbol sets
+        probe = [UIImage systemImageNamed:symbolName withConfiguration:probeConfig];
+    }
     CGFloat probeHeight = probe.size.height > 1.0 ? probe.size.height : 20.0;
     CGFloat pointSize = MAX(8.0, MIN(40.0, 17.0 * target / probeHeight));
-    UIImage *image = [UIImage systemImageNamed:@"mic"
+    UIImage *image = [UIImage systemImageNamed:symbolName
                              withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:pointSize
                                                                                               weight:UIImageSymbolWeightRegular]];
+    if (!image) return nil;
     _micImage = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
     _micImageHeight = target;
-    CLLogDebug(@"[ui] microphone glyph %.1f pt tall (host icons %.1f pt, point size %.1f)",
-               _micImage.size.height, target, pointSize);
+    CLLogDebug(@"[ui] Lyrics icon %@ %.1f pt tall (host icons %.1f pt, point size %.1f)",
+               symbolName, _micImage.size.height, target, pointSize);
     return _micImage;
 }
 
