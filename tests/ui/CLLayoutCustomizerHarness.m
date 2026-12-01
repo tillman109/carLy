@@ -1993,6 +1993,24 @@ static void TestMicrophoneAndFullScreen(void) {
            "Lyrics: accessible, regular template icon without changing host controls");
     EXPECT(playMode->_layoutUpdates > updatesBefore, "microphone: the host's own layout sized it");
     Layout(vc);
+    // The host forces every arranged button to 44pt, so the visible text
+    // must be a separate sibling anchored to the original last icon slot.
+    UILabel *lyricsText = nil;
+    for (UILabel *candidate in LabelsIn(playMode)) {
+        if ([candidate.text isEqualToString:@"Lyrics"]) {
+            lyricsText = candidate;
+            break;
+        }
+    }
+    EXPECT(lyricsText && !lyricsText.isHidden && lyricsText.gestureRecognizers.count == 1,
+           "Lyrics: text label is visible and tappable beside the final host icon");
+    if (lyricsText) {
+        CGRect micRect = RootFrame(mic, vc);
+        CGRect textRect = RootFrame(lyricsText, vc);
+        EXPECT(CGRectGetMinX(textRect) > CGRectGetMaxX(micRect) &&
+               fabs(CGRectGetMidY(textRect) - CGRectGetMidY(micRect)) < 1.0,
+               "Lyrics: title sits right of icon in the original slot");
+    }
     EXPECT(fabs(CGRectGetWidth(stack.frame) - 284.0) < 0.5 && fabs(CGRectGetWidth(mic.frame) - 44.0) < 0.5,
            "microphone: the row is 5 x 44 + 4 x 16 (%s, mic %s)", NSStringFromCGRect(stack.frame).UTF8String,
            NSStringFromCGRect(mic.frame).UTF8String);
@@ -2029,13 +2047,15 @@ static void TestMicrophoneAndFullScreen(void) {
     // The Lyrics Button switch (0.7.4): off takes the microphone out, on puts it back.
     SetPref(CLPrefKeyShowLyricsButton, @NO);
     Pump(); Layout(vc);
-    EXPECT(mic.superview == nil && stack.arrangedSubviews.count == 5, "microphone: gone with the Lyrics Button off");
+    EXPECT(mic.superview == nil && stack.arrangedSubviews.count == 5 &&
+           lyricsText.superview == nil, "Lyrics: button and pill removed together when disabled");
     customizer.fullScreen = YES;
     Pump(); Layout(vc);
     EXPECT(!customizer.isFullScreen && !npv.isHidden, "microphone: no full screen with the Lyrics Button off");
     SetPref(CLPrefKeyShowLyricsButton, @YES);
     Pump(); Layout(vc); Layout(vc);
-    EXPECT(customizer.microphoneButton.superview == stack && stack.arrangedSubviews.count == 6, "microphone: back with the Lyrics Button on");
+    EXPECT(customizer.microphoneButton.superview == stack && stack.arrangedSubviews.count == 6 &&
+           LabelsIn(playMode).count > 0, "Lyrics: pill restored with the button");
 
     // Tap it: full screen over the safe area, the host's view hidden under it.
     Tap(customizer.microphoneButton);
