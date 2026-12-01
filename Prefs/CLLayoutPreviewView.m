@@ -451,10 +451,10 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
         CLFillRoundedRect(context, elapsed, thickness / 2.0, [UIColor colorWithWhite:1.0 alpha:0.9]);
     }
 
-    // Play-mode row: Spotify's four buttons and, with the Lyrics Button on, the microphone (as many
-    // as the car shows, centred with the host's 16 pt gaps; dots at card size).
+    // Play-mode row: host buttons, followed by the outlined Lyrics bubble
+    // in the original far-right slot (host spacing unchanged; dots at card size).
     NSMutableArray<NSString *> *symbols = [@[ @"plus.circle", @"shuffle", @"repeat", @"dot.radiowaves.left.and.right" ] mutableCopy];
-    if (CLPreviewOffersFullScreen(model)) [symbols addObject:@"mic"];
+    if (CLPreviewOffersFullScreen(model)) [symbols addObject:@"text.bubble"];
     CGFloat buttonWidth = _card ? 20.0 : 40.0, gap = _card ? 8.0 : 16.0;
     CGFloat rowWidth = (CGFloat)symbols.count * buttonWidth + (CGFloat)(symbols.count - 1) * gap;
     CGFloat x = CGRectGetMidX(playMode) - rowWidth / 2.0;
