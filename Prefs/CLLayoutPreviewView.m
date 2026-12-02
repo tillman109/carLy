@@ -482,8 +482,8 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
     }
 }
 
-/// Centred three-row footer: controls, full-width timeline, and a single
-/// compact title · artist line immediately above the dock.
+/// Centred footer with a collapsible compact title | artist metadata line.
+/// The disclosure remains in the transport row, so it costs no lyric height.
 - (void)cl_drawFullScreenIn:(CGContextRef)context safe:(CGRect)safe model:(CLLayoutPreviewModel *)model {
     [self cl_drawPanelIn:context rect:CLLayoutFullScreenLyricsRect(safe) fit:CLLayoutPanelFitRows model:model];
     UIColor *secondary = [UIColor colorWithWhite:1.0 alpha:0.6];
@@ -527,6 +527,10 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
         CLFillCircle(context, CGPointMake(CGRectGetMidX(returnIcon), CGRectGetMidY(returnIcon)), 3.0, white);
     } else {
         CLDrawSymbol(@"waveform", returnIcon, 12.5, UIImageSymbolWeightMedium, white);
+        CGRect disclosure = CGRectMake(CGRectGetMaxX(safe) - 56.0,
+                                       CGRectGetMidY(row) - 22.0, 44.0, 44.0);
+        CLDrawSymbol(@"chevron.down", disclosure, 12.0, UIImageSymbolWeightMedium,
+                     UIColor.secondaryLabelColor);
     }
     CGRect info = CLLayoutFullScreenSongInfoRect(safe);
     if (_card) {
@@ -539,7 +543,7 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
                                       NSForegroundColorAttributeName: secondary};
         NSMutableAttributedString *metadata = [[NSMutableAttributedString alloc] initWithString:@"Long Way Home"
                                                                                      attributes:titleAttrs];
-        [metadata appendAttributedString:[[NSAttributedString alloc] initWithString:@" · The Night Drivers"
+        [metadata appendAttributedString:[[NSAttributedString alloc] initWithString:@"  │  The Night Drivers"
                                                                            attributes:artistAttrs]];
         CGSize size = [metadata size];
         [metadata drawInRect:CGRectMake(CGRectGetMidX(info) - MIN(size.width, CGRectGetWidth(info)) / 2.0,

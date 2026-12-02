@@ -2154,7 +2154,7 @@ static void TestMicrophoneAndFullScreen(void) {
                CGRectGetWidth(songInfoRect) <= 704.5 &&
                CGRectGetHeight(songInfoRect) <= 18.5 &&
                songStack.axis == UILayoutConstraintAxisHorizontal &&
-               [separator.text isEqualToString:@"·"] && !separator.isHidden &&
+               [separator.text isEqualToString:@"│"] && !separator.isHidden &&
                song.font.pointSize < 14.0 && artist.font.pointSize <= 12.0,
                "full screen: compact title and artist share a centred line near the dock");
         BOOL songScrolling = NO, artistScrolling = NO;
@@ -2181,6 +2181,8 @@ static void TestMicrophoneAndFullScreen(void) {
         EXPECT(separator.isHidden && artist.isHidden,
                "full screen: separator disappears when artist metadata is missing");
         [fullScreen setTitle:@"Song" artist:@"Artist"];
+        EXPECT(songStack.gestureRecognizers.count > 0,
+               "full screen: tapping the metadata row can collapse it");
     }
 
     // Opt-in gestures on the panel, but never make its internal table focusable for the knob.
@@ -2247,6 +2249,34 @@ static void TestMicrophoneAndFullScreen(void) {
     EXPECT(fullScreen.progressView.isHidden, "full screen: Progress Bar Hide hides the line too");
     [fullScreen setProgressHidden:NO];
     EXPECT(!fullScreen.progressView.isHidden, "full screen: and shows it again");
+
+    // The disclosure should actually recover metadata height and its gap,
+    // not just hide the text while leaving a blank footer strip.
+    UIButton *disclosure = fullScreen.songDetailsToggleButton;
+    EXPECT(disclosure && !fullScreen.isSongDetailsCollapsed &&
+           [disclosure.accessibilityLabel isEqualToString:@"Hide song details"],
+           "full screen: metadata starts expanded with an accessible collapse control");
+    CGRect expandedLyrics = RootFrame(fullScreen.panelView, vc);
+    CGRect expandedProgress = RootFrame(fullScreen.progressView, vc);
+    [disclosure sendActionsForControlEvents:UIControlEventTouchUpInside];
+    [fullScreen layoutIfNeeded];
+    CGRect collapsedLyrics = RootFrame(fullScreen.panelView, vc);
+    CGRect collapsedProgress = RootFrame(fullScreen.progressView, vc);
+    EXPECT(fullScreen.isSongDetailsCollapsed && songStack.isHidden &&
+           [disclosure.accessibilityLabel isEqualToString:@"Show song details"] &&
+           CGRectGetHeight(collapsedLyrics) - CGRectGetHeight(expandedLyrics) >= 22.0 &&
+           CGRectGetMinY(collapsedProgress) - CGRectGetMinY(expandedProgress) >= 22.0,
+           "full screen: collapse returns 23pt to lyric viewport and shifts timeline down");
+    EXPECT(CGRectGetMaxY(collapsedLyrics) < CGRectGetMinY(RootFrame(fullScreen.controlButtons[1], vc)),
+           "full screen: collapsed layout keeps lyrics above transport buttons");
+    [disclosure sendActionsForControlEvents:UIControlEventTouchUpInside];
+    [fullScreen layoutIfNeeded];
+    EXPECT(!fullScreen.isSongDetailsCollapsed && !songStack.isHidden &&
+           fabs(CGRectGetHeight(RootFrame(fullScreen.panelView, vc)) -
+                CGRectGetHeight(expandedLyrics)) < 1.0 &&
+           fabs(CGRectGetMinY(RootFrame(fullScreen.progressView, vc)) -
+                CGRectGetMinY(expandedProgress)) < 1.0,
+           "full screen: expanding restores metadata, progress position and lyrics layout");
 
     // Pressing dims just the waveform without changing its hit target or
     // navigating. Drag-out, drag-in, and cancellation restore the right state.

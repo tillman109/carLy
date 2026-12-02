@@ -213,8 +213,8 @@ static const CGFloat CLLayoutPanelTopGap = 8.0;
 #pragma mark - Full-screen lyrics (centred three-row footer)
 
 // Playback controls sit in one centred row; the timeline follows below,
-// with a single compact title · artist line nearest the dock. Tight gaps
-// maximise the height available for karaoke lyrics.
+// with a compact title | artist line nearest the dock. Collapsing the metadata
+// drops the timeline into its place and increases the lyric viewport height.
 static const CGFloat CLLayoutFullScreenRowHeight = 44.0;
 static const CGFloat CLLayoutFullScreenRowLeading = 27.0, CLLayoutFullScreenRowTrailing = 27.0;
 static const CGFloat CLLayoutFullScreenProgressHeight = 14.0;
@@ -225,6 +225,10 @@ static const CGFloat CLLayoutFullScreenCompactGap = 6.0;
 static const CGFloat CLLayoutFullScreenSongInfoHeight = 18.0;
 static const CGFloat CLLayoutFullScreenSongInfoWidthRatio = 0.88;
 static const CGFloat CLLayoutFullScreenProgressToSongGap = 5.0;
+// Collapsed footer no longer reserves metadata or its spacing above the timeline.
+static inline CGFloat CLLayoutFullScreenCollapsedLyricsGain(void) {
+    return CLLayoutFullScreenSongInfoHeight + CLLayoutFullScreenProgressToSongGap;
+}
 static const CGFloat CLLayoutFullScreenLyricsTop = 8.0, CLLayoutFullScreenLyricsGap = 6.0;
 
 // A standalone waveform return control with a 44pt hit target, no circle.

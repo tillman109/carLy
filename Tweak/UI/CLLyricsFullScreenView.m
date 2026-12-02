@@ -25,6 +25,10 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     UILabel *_titleLabel;
     UILabel *_artistLabel;
     UILabel *_songSeparatorLabel;
+    UIButton *_songDetailsToggleButton;
+    BOOL _songDetailsCollapsed;
+    NSLayoutConstraint *_progressToSongConstraint;
+    NSLayoutConstraint *_progressToFooterConstraint;
     CLSongMarquee *_titleMarquee;
     CLSongMarquee *_artistMarquee;
     UIButton *_previousButton;
@@ -89,6 +93,14 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
 
 - (UIButton *)nowPlayingButton {
     return _nowPlayingButton;
+}
+
+- (UIButton *)songDetailsToggleButton {
+    return _songDetailsToggleButton;
+}
+
+- (BOOL)isSongDetailsCollapsed {
+    return _songDetailsCollapsed;
 }
 
 #pragma mark - Building
@@ -172,9 +184,10 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     // Keep the labels separate so each retains its existing seamless marquee
     // if its text overflows, while short text remains centred as one group.
     _songSeparatorLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-    _songSeparatorLabel.text = @"·";
-    _songSeparatorLabel.textColor = UIColor.secondaryLabelColor;
-    _songSeparatorLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular];
+    // Approved mockup 1: a thin upright separator, not the previous dot.
+    _songSeparatorLabel.text = @"│";
+    _songSeparatorLabel.textColor = [UIColor.separatorColor colorWithAlphaComponent:0.9];
+    _songSeparatorLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightLight];
     _songSeparatorLabel.textAlignment = NSTextAlignmentCenter;
     [_songSeparatorLabel setContentCompressionResistancePriority:UILayoutPriorityRequired
                                                         forAxis:UILayoutConstraintAxisHorizontal];
@@ -189,7 +202,12 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     text.alignment = UIStackViewAlignmentCenter;
     text.distribution = UIStackViewDistributionFillProportionally;
     text.spacing = 5.0;
-    text.userInteractionEnabled = NO;
+    text.userInteractionEnabled = YES;
+    // Tapping the title/artist line hides it; the separate chevron remains
+    // available to restore the information without obscuring lyrics.
+    UITapGestureRecognizer *detailsTap = [[UITapGestureRecognizer alloc]
+        initWithTarget:self action:@selector(cl_toggleSongDetails:)];
+    [text addGestureRecognizer:detailsTap];
     text.clipsToBounds = YES; // Clip all overflowing marquee graphics to this row
     [text setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     [self addSubview:text];
@@ -263,6 +281,23 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _nowPlayingSeparator.userInteractionEnabled = NO;
     [self addSubview:_nowPlayingSeparator];
 
+    // Dedicated disclosure in the free space at the far right of the
+    // transport row. It never occupies an extra vertical row, so collapsing
+    // metadata gives the saved space directly back to the lyrics panel.
+    _songDetailsToggleButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    _songDetailsToggleButton.translatesAutoresizingMaskIntoConstraints = NO;
+    _songDetailsToggleButton.backgroundColor = UIColor.clearColor;
+    _songDetailsToggleButton.accessibilityLabel = @"Hide song details";
+    _songDetailsToggleButton.accessibilityHint = @"More room for lyrics";
+    UIButtonConfiguration *detailsConfiguration = [UIButtonConfiguration plainButtonConfiguration];
+    detailsConfiguration.image = CLSymbol(@"chevron.down", 12.0, UIImageSymbolWeightMedium);
+    detailsConfiguration.baseForegroundColor = UIColor.secondaryLabelColor;
+    detailsConfiguration.contentInsets = NSDirectionalEdgeInsetsMake(0.0, 0.0, 0.0, 0.0);
+    _songDetailsToggleButton.configuration = detailsConfiguration;
+    [_songDetailsToggleButton addTarget:self action:@selector(cl_toggleSongDetails:)
+                       forControlEvents:UIControlEventTouchUpInside];
+    [self addSubview:_songDetailsToggleButton];
+
     _mirrorPlayModeButtons = [NSMutableArray array];
     _sourcePlayModeButtons = @[];
     _playModeStack = nil;
@@ -283,6 +318,12 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
 
     _progressBelowTransportConstraint = [buttons.bottomAnchor constraintEqualToAnchor:_progressRow.topAnchor];
     _lyricsBelowSongConstraint = [_panelView.bottomAnchor constraintEqualToAnchor:buttons.topAnchor];
+    // Expanded: timeline sits above song metadata. Collapsed: timeline drops
+    // to the same footer baseline, recovering the 18pt row and 5pt gap.
+    _progressToSongConstraint = [_progressRow.bottomAnchor
+        constraintEqualToAnchor:text.topAnchor constant:-CLLayoutFullScreenProgressToSongGap];
+    _progressToFooterConstraint = [_progressRow.bottomAnchor
+        constraintEqualToAnchor:self.bottomAnchor constant:-CLLayoutFullScreenFooterBottom];
 
     [NSLayoutConstraint activateConstraints:@[
         [_panelView.topAnchor constraintEqualToAnchor:self.topAnchor constant:CLLayoutFullScreenLyricsTop],
@@ -299,7 +340,7 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         [text.heightAnchor constraintEqualToConstant:CLLayoutFullScreenSongInfoHeight],
         [text.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-CLLayoutFullScreenFooterBottom],
 
-        [_progressRow.bottomAnchor constraintEqualToAnchor:text.topAnchor constant:-CLLayoutFullScreenProgressToSongGap],
+        _progressToSongConstraint,
         [_progressRow.heightAnchor constraintEqualToConstant:kCLFullScreenProgressHeight],
         [_progressRow.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:kCLFullScreenRowLeading],
         [self.trailingAnchor constraintEqualToAnchor:_progressRow.trailingAnchor constant:kCLFullScreenRowTrailing],
@@ -315,6 +356,10 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         [_nowPlayingButton.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
         [_nowPlayingButton.heightAnchor constraintEqualToConstant:CLLayoutFullScreenNowPlayingHeight],
         _nowPlayingWidthConstraint,
+        [_songDetailsToggleButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-12.0],
+        [_songDetailsToggleButton.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
+        [_songDetailsToggleButton.widthAnchor constraintEqualToConstant:44.0],
+        [_songDetailsToggleButton.heightAnchor constraintEqualToConstant:44.0],
         _progressBelowTransportConstraint,
         _lyricsBelowSongConstraint,
     ]];
@@ -363,6 +408,47 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         [_progressTrack.heightAnchor constraintEqualToConstant:kCLFullScreenProgressBarThickness],
         [_progressTrack.centerYAnchor constraintEqualToAnchor:_progressRow.centerYAnchor],
     ]];
+}
+
+- (void)cl_setSongDetailsCollapsed:(BOOL)collapsed animated:(BOOL)animated {
+    if (_songDetailsCollapsed == collapsed) return;
+    // Resolve the existing layout first, then animate the transport row,
+    // timeline, and bottom edge of the lyric viewport together.
+    [self layoutIfNeeded];
+    _songDetailsCollapsed = collapsed;
+    _progressToSongConstraint.active = NO;
+    _progressToFooterConstraint.active = NO;
+    if (collapsed) _progressToFooterConstraint.active = YES;
+    else _progressToSongConstraint.active = YES;
+    _textStack.hidden = collapsed;
+    [_titleMarquee stop];
+    [_artistMarquee stop];
+
+    UIButtonConfiguration *config = _songDetailsToggleButton.configuration;
+    config.image = CLSymbol(collapsed ? @"chevron.up" : @"chevron.down",
+                            12.0, UIImageSymbolWeightMedium);
+    _songDetailsToggleButton.configuration = config;
+    _songDetailsToggleButton.accessibilityLabel =
+        collapsed ? @"Show song details" : @"Hide song details";
+    _songDetailsToggleButton.accessibilityHint =
+        collapsed ? @"Show title and artist" : @"More room for lyrics";
+
+    if (animated) {
+        [UIView animateWithDuration:0.22 delay:0.0
+                            options:UIViewAnimationOptionBeginFromCurrentState |
+                                    UIViewAnimationOptionAllowUserInteraction
+                         animations:^{ [self layoutIfNeeded]; }
+                         completion:^(BOOL finished) {
+            if (!self->_songDetailsCollapsed) [self cl_updateSongMarquees];
+        }];
+    } else {
+        [self layoutIfNeeded];
+        [self cl_updateSongMarquees];
+    }
+}
+
+- (void)cl_toggleSongDetails:(id)sender {
+    [self cl_setSongDetailsCollapsed:!_songDetailsCollapsed animated:YES];
 }
 
 - (void)cl_updateFooterMetrics {

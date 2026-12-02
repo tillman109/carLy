@@ -34,14 +34,18 @@ FOUNDATION_EXPORT UIButton *CLMakeHostStyleButton(BOOL prefersWhite);
 @interface CLLyricsFullScreenView : UIView
 
 @property (nonatomic, weak, nullable) id<CLLyricsFullScreenViewDelegate> delegate;
-/// The lyrics occupy the viewport above the compact two-row footer.
+/// The lyrics occupy the viewport above the compact collapsible footer.
 @property (nonatomic, readonly) CLLyricsPanelView *panelView;
 /// Previous, play/pause, next — in that order (native Back is outside this view).
 @property (nonatomic, readonly) NSArray<UIButton *> *controlButtons;
-/// Waveform + Now Playing return pill, to the right of the transport controls.
+/// Borderless waveform returning to Now Playing, to the right of the transport controls.
 @property (nonatomic, readonly) UIButton *nowPlayingButton;
 /// Empty for the compact footer; no shuffle/repeat/play-mode row.
 @property (nonatomic, readonly) NSArray<UIButton *> *playModeButtons;
+
+/// Disclosure beside the playback controls: hides/shows the title-and-artist row.
+@property (nonatomic, readonly) UIButton *songDetailsToggleButton;
+@property (nonatomic, readonly, getter=isSongDetailsCollapsed) BOOL songDetailsCollapsed;
 
 /// The row's song line. Empty strings and nil hide the respective label.
 - (void)setTitle:(nullable NSString *)title artist:(nullable NSString *)artist;

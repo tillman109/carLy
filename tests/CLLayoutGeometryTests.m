@@ -313,8 +313,9 @@ static void CLTestFullScreenFooterGeometry(void) {
     CL_ASSERT_TRUE(CGRectGetMaxY(controls) < CGRectGetMinY(CLLayoutFullScreenProgressRect(wide)));
     CL_ASSERT_TRUE(CGRectGetMaxY(CLLayoutFullScreenProgressRect(wide)) <
                    CGRectGetMinY(CLLayoutFullScreenSongInfoRect(wide)));
-    // The reduced-height metadata row, progress gap and lyric gap free
-    // at least 20pt of additional vertical lyric space over the prior footer.
+    // Collapsing the metadata row moves the timeline, transport and lyric
+    // boundary down by 18pt + 5pt, without adding any new footer row.
+    CL_ASSERT_NEAR(CLLayoutFullScreenCollapsedLyricsGain(), 23.0, 0.01);
     CL_ASSERT_TRUE(CGRectGetHeight(CLLayoutFullScreenLyricsRect(wide)) > 370.0);
 
     // A narrow screen retains all four 44pt-sized controls and dock-adjacent metadata.
