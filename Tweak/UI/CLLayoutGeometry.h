@@ -220,6 +220,7 @@ static const CGFloat CLLayoutFullScreenRowHeight = 44.0;
 // Interactive controls retain their 44pt tall targets while their glyphs shrink.
 static const CGFloat CLLayoutFullScreenCollapsedRowHeight = 34.0;
 static const CGFloat CLLayoutFullScreenCollapsedTransportWidth = 168.0;
+static const CGFloat CLLayoutFullScreenFooterSeparatorWidth = 1.0;
 // Wide collapsed CarPlay: one low-profile footer row, half timeline and half
 // controls. Narrow screens keep the established two-row fallback.
 // CarPlay screenshots can be 800 physical pixels but only ~400 UIKit points.
@@ -287,7 +288,6 @@ static const CGFloat CLLayoutFullScreenNowPlayingWidth = 44.0;
 static const CGFloat CLLayoutFullScreenNowPlayingHeight = 44.0;
 static const CGFloat CLLayoutFullScreenTransportWidthRatio = 0.27;
 static const CGFloat CLLayoutFullScreenTransportMaxWidth = 216.0;
-static const CGFloat CLLayoutFullScreenFooterSeparatorWidth = 1.0;
 static const CGFloat CLLayoutFullScreenFooterGap = 12.0;
 
 static inline BOOL CLLayoutFullScreenUsesCompactFooter(CGFloat width) {
