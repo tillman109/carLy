@@ -19,6 +19,16 @@ static const CGFloat kCLFullScreenTimeWidth = 40.0;
 static const CGFloat kCLFullScreenTimeGap = 8.0;
 static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
 
+@interface CLLyricsTransportStack : UIStackView
+@property (nonatomic) CGFloat verticalHitExpansion;
+@end
+
+@implementation CLLyricsTransportStack
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+    return CGRectContainsPoint(CGRectInset(self.bounds, 0.0, -_verticalHitExpansion), point);
+}
+@end
+
 @implementation CLLyricsFullScreenView {
     CLLyricsPanelView *_panelView;
     UILabel *_statusLabel;
@@ -41,6 +51,8 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     BOOL _hasHostPlayImage;
     CGFloat _buttonHeight;
     NSArray<NSLayoutConstraint *> *_transportSizeConstraints;
+    CLLyricsTransportStack *_transportStack;
+    NSLayoutConstraint *_transportRowHeightConstraint;
     UIStackView *_textStack;
     UIStackView *_playModeStack;
     NSArray<UIButton *> *_sourcePlayModeButtons;  // host owns its real controls
@@ -240,7 +252,9 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
 
     // Centre all four controls as a single group (including the divider).
     // The smaller song/artist labels have their own row below the timeline.
-    UIStackView *buttons = [[UIStackView alloc] initWithArrangedSubviews:@[ _previousButton, _playButton, _nextButton ]];
+    CLLyricsTransportStack *buttons = [[CLLyricsTransportStack alloc]
+        initWithArrangedSubviews:@[ _previousButton, _playButton, _nextButton ]];
+    _transportStack = buttons;
     buttons.translatesAutoresizingMaskIntoConstraints = NO;
     buttons.axis = UILayoutConstraintAxisHorizontal;
     buttons.alignment = UIStackViewAlignmentCenter;
@@ -307,6 +321,8 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         constraintEqualToConstant:CLLayoutFullScreenNowPlayingWidth];
     _transportWidthConstraint = [buttons.widthAnchor
         constraintEqualToConstant:CLLayoutFullScreenTransportMaxWidth];
+    _transportRowHeightConstraint = [buttons.heightAnchor
+        constraintEqualToConstant:kCLFullScreenRowHeight];
     // Leading edge is offset by half the combined transport/divider/return
     // width, so the whole group stays centred as displays change size.
     _transportLeadingCenterConstraint = [buttons.leadingAnchor
@@ -345,7 +361,7 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         [_progressRow.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:kCLFullScreenRowLeading],
         [self.trailingAnchor constraintEqualToAnchor:_progressRow.trailingAnchor constant:kCLFullScreenRowTrailing],
 
-        [buttons.heightAnchor constraintEqualToConstant:kCLFullScreenRowHeight],
+        _transportRowHeightConstraint,
         _transportWidthConstraint,
         _transportLeadingCenterConstraint,
         _transportToSeparatorConstraint,
@@ -420,6 +436,14 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _progressToFooterConstraint.active = NO;
     if (collapsed) _progressToFooterConstraint.active = YES;
     else _progressToSongConstraint.active = YES;
+    // Use a 34pt transport row when metadata is hidden. The buttons retain
+    // full-sized touch targets and the stack accepts touches beyond its
+    // shorter layout bounds, while their images become visibly smaller.
+    _transportRowHeightConstraint.constant =
+        collapsed ? CLLayoutFullScreenCollapsedRowHeight : kCLFullScreenRowHeight;
+    _transportStack.verticalHitExpansion =
+        collapsed ? (44.0 - CLLayoutFullScreenCollapsedRowHeight) / 2.0 : 0.0;
+    [self cl_updateFooterMetrics];
     _textStack.hidden = collapsed;
     [_titleMarquee stop];
     [_artistMarquee stop];
@@ -433,16 +457,26 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _songDetailsToggleButton.accessibilityHint =
         collapsed ? @"Show title and artist" : @"More room for lyrics";
 
+    // The host's original icons remain intact. Scaling their UIImageViews
+    // keeps the transport actions, tint and active playback glyph unchanged.
+    void (^applyVisualsAndLayout)(void) = ^{
+        CGAffineTransform transform = collapsed ? CGAffineTransformMakeScale(0.77, 0.77)
+                                                : CGAffineTransformIdentity;
+        for (UIButton *button in @[ self->_previousButton, self->_playButton, self->_nextButton ]) {
+            button.imageView.transform = transform;
+        }
+        [self layoutIfNeeded];
+    };
     if (animated) {
         [UIView animateWithDuration:0.22 delay:0.0
                             options:UIViewAnimationOptionBeginFromCurrentState |
                                     UIViewAnimationOptionAllowUserInteraction
-                         animations:^{ [self layoutIfNeeded]; }
+                         animations:applyVisualsAndLayout
                          completion:^(BOOL finished) {
             if (!self->_songDetailsCollapsed) [self cl_updateSongMarquees];
         }];
     } else {
-        [self layoutIfNeeded];
+        applyVisualsAndLayout();
         [self cl_updateSongMarquees];
     }
 }
@@ -459,20 +493,29 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _progressBelowTransportConstraint.constant = -CLLayoutFullScreenCompactGap * scale;
     _lyricsBelowSongConstraint.constant = -CLLayoutFullScreenLyricsGap * scale;
     _nowPlayingWidthConstraint.constant = CLLayoutFullScreenNowPlayingWidthForWidth(width);
-    _transportWidthConstraint.constant = CLLayoutFullScreenTransportWidthForWidth(width, _buttonHeight);
+    _transportWidthConstraint.constant = _songDetailsCollapsed
+        ? CLLayoutFullScreenCollapsedTransportWidthForWidth(width, _buttonHeight)
+        : CLLayoutFullScreenTransportWidthForWidth(width, _buttonHeight);
     _transportToSeparatorConstraint.constant = -gap;
     _separatorToNowPlayingConstraint.constant = -gap;
     CGFloat groupWidth = _transportWidthConstraint.constant + _nowPlayingWidthConstraint.constant +
                          2.0 * gap + CLLayoutFullScreenFooterSeparatorWidth;
     _transportLeadingCenterConstraint.constant = -groupWidth / 2.0;
 
-    // Waveform-only 44pt button on every display; preserve its hit target.
-    CGFloat buttonWidth = _buttonHeight + (compact ? 0.0 : kCLFullScreenTransportExtraWidth);
+    // In collapsed mode maintain a 44pt-tall hit area, even though the row
+    // itself is 34pt; glyphs are scaled independently to 77% of normal.
+    // Expanded mode returns to the host's original button dimensions.
+    CGFloat buttonWidth = _songDetailsCollapsed && !compact
+        ? 44.0 : _buttonHeight + (compact ? 0.0 : kCLFullScreenTransportExtraWidth);
+    CGFloat touchHeight = _songDetailsCollapsed ? 44.0 : _buttonHeight;
     for (UIButton *button in @[ _previousButton, _playButton, _nextButton ]) {
         for (NSLayoutConstraint *constraint in button.constraints) {
             if (constraint.firstAttribute == NSLayoutAttributeWidth &&
                 fabs(constraint.constant - buttonWidth) > 0.1)
                 constraint.constant = buttonWidth;
+            else if (constraint.firstAttribute == NSLayoutAttributeHeight &&
+                     fabs(constraint.constant - touchHeight) > 0.1)
+                constraint.constant = touchHeight;
         }
     }
 }
@@ -603,6 +646,9 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
             if (constraint.firstAttribute == NSLayoutAttributeWidth) constraint.constant = buttonHeight + kCLFullScreenTransportExtraWidth;
             if (constraint.firstAttribute == NSLayoutAttributeHeight) constraint.constant = buttonHeight;
         }
+        // A host image-size refresh must not undo the collapsed layout's
+        // larger touch area and compact visual transport dimensions.
+        if (_songDetailsCollapsed) [self cl_updateFooterMetrics];
     }
 }
 

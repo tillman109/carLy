@@ -313,9 +313,12 @@ static void CLTestFullScreenFooterGeometry(void) {
     CL_ASSERT_TRUE(CGRectGetMaxY(controls) < CGRectGetMinY(CLLayoutFullScreenProgressRect(wide)));
     CL_ASSERT_TRUE(CGRectGetMaxY(CLLayoutFullScreenProgressRect(wide)) <
                    CGRectGetMinY(CLLayoutFullScreenSongInfoRect(wide)));
-    // Collapsing the metadata row moves the timeline, transport and lyric
-    // boundary down by 18pt + 5pt, without adding any new footer row.
-    CL_ASSERT_NEAR(CLLayoutFullScreenCollapsedLyricsGain(), 23.0, 0.01);
+    // Hiding the metadata gains 23pt, and the shorter transport row gains
+    // another 10pt for a 33pt total increase in the full-screen lyric viewport.
+    CL_ASSERT_NEAR(CLLayoutFullScreenCollapsedLyricsGain(), 33.0, 0.01);
+    CL_ASSERT_NEAR(CLLayoutFullScreenCollapsedRowHeight, 34.0, 0.01);
+    CL_ASSERT_NEAR(CLLayoutFullScreenCollapsedTransportWidthForWidth(800.0, 36.0), 168.0, 0.01);
+    CL_ASSERT_NEAR(CLLayoutFullScreenCollapsedTransportWidthForWidth(300.0, 36.0), 108.0, 0.01);
     CL_ASSERT_TRUE(CGRectGetHeight(CLLayoutFullScreenLyricsRect(wide)) > 370.0);
 
     // A narrow screen retains all four 44pt-sized controls and dock-adjacent metadata.

@@ -216,6 +216,10 @@ static const CGFloat CLLayoutPanelTopGap = 8.0;
 // with a compact title | artist line nearest the dock. Collapsing the metadata
 // drops the timeline into its place and increases the lyric viewport height.
 static const CGFloat CLLayoutFullScreenRowHeight = 44.0;
+// Collapsing metadata also shrinks the reserved transport-row height.
+// Interactive controls retain their 44pt tall targets while their glyphs shrink.
+static const CGFloat CLLayoutFullScreenCollapsedRowHeight = 34.0;
+static const CGFloat CLLayoutFullScreenCollapsedTransportWidth = 168.0;
 static const CGFloat CLLayoutFullScreenRowLeading = 27.0, CLLayoutFullScreenRowTrailing = 27.0;
 static const CGFloat CLLayoutFullScreenProgressHeight = 14.0;
 static const CGFloat CLLayoutFullScreenProgressThickness = 3.0;
@@ -225,9 +229,10 @@ static const CGFloat CLLayoutFullScreenCompactGap = 6.0;
 static const CGFloat CLLayoutFullScreenSongInfoHeight = 18.0;
 static const CGFloat CLLayoutFullScreenSongInfoWidthRatio = 0.88;
 static const CGFloat CLLayoutFullScreenProgressToSongGap = 5.0;
-// Collapsed footer no longer reserves metadata or its spacing above the timeline.
+// Collapsed footer skips metadata and uses the shorter transport-row layout.
 static inline CGFloat CLLayoutFullScreenCollapsedLyricsGain(void) {
-    return CLLayoutFullScreenSongInfoHeight + CLLayoutFullScreenProgressToSongGap;
+    return CLLayoutFullScreenSongInfoHeight + CLLayoutFullScreenProgressToSongGap +
+           (CLLayoutFullScreenRowHeight - CLLayoutFullScreenCollapsedRowHeight);
 }
 static const CGFloat CLLayoutFullScreenLyricsTop = 8.0, CLLayoutFullScreenLyricsGap = 6.0;
 
@@ -253,6 +258,13 @@ static inline CGFloat CLLayoutFullScreenTransportWidthForWidth(CGFloat width, CG
     CGFloat extra = CLLayoutFullScreenUsesCompactFooter(width) ? 0.0 : 20.0;
     return MAX(3.0 * (buttonHeight + extra), MIN(CLLayoutFullScreenTransportMaxWidth,
                                                   width * CLLayoutFullScreenTransportWidthRatio));
+}
+static inline CGFloat CLLayoutFullScreenCollapsedTransportWidthForWidth(CGFloat width, CGFloat buttonHeight) {
+    // On the narrowest displays retain the existing transport spacing to
+    // avoid colliding with the independent Show Details chevron on the right.
+    return CLLayoutFullScreenUsesCompactFooter(width)
+        ? CLLayoutFullScreenTransportWidthForWidth(width, buttonHeight)
+        : CLLayoutFullScreenCollapsedTransportWidth;
 }
 static inline CGFloat CLLayoutFullScreenSpacingScale(CGFloat height) {
     return MAX(0.45, MIN(1.0, height / 700.0));

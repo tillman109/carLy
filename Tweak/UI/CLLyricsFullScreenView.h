@@ -43,7 +43,8 @@ FOUNDATION_EXPORT UIButton *CLMakeHostStyleButton(BOOL prefersWhite);
 /// Empty for the compact footer; no shuffle/repeat/play-mode row.
 @property (nonatomic, readonly) NSArray<UIButton *> *playModeButtons;
 
-/// Disclosure beside the playback controls: hides/shows the title-and-artist row.
+/// Disclosure beside playback controls: hides/shows metadata, shrinking the
+/// transport row and glyphs when collapsed to give lyrics more vertical room.
 @property (nonatomic, readonly) UIButton *songDetailsToggleButton;
 @property (nonatomic, readonly, getter=isSongDetailsCollapsed) BOOL songDetailsCollapsed;
 

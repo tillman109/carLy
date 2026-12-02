@@ -2258,15 +2258,25 @@ static void TestMicrophoneAndFullScreen(void) {
            "full screen: metadata starts expanded with an accessible collapse control");
     CGRect expandedLyrics = RootFrame(fullScreen.panelView, vc);
     CGRect expandedProgress = RootFrame(fullScreen.progressView, vc);
+    UIStackView *transportStack = (UIStackView *)fullScreen.controlButtons[1].superview;
+    CGRect expandedTransportRow = RootFrame(transportStack, vc);
     [disclosure sendActionsForControlEvents:UIControlEventTouchUpInside];
     [fullScreen layoutIfNeeded];
     CGRect collapsedLyrics = RootFrame(fullScreen.panelView, vc);
     CGRect collapsedProgress = RootFrame(fullScreen.progressView, vc);
+    CGRect collapsedTransportRow = RootFrame(transportStack, vc);
     EXPECT(fullScreen.isSongDetailsCollapsed && songStack.isHidden &&
            [disclosure.accessibilityLabel isEqualToString:@"Show song details"] &&
-           CGRectGetHeight(collapsedLyrics) - CGRectGetHeight(expandedLyrics) >= 22.0 &&
-           CGRectGetMinY(collapsedProgress) - CGRectGetMinY(expandedProgress) >= 22.0,
-           "full screen: collapse returns 23pt to lyric viewport and shifts timeline down");
+           CGRectGetHeight(collapsedLyrics) - CGRectGetHeight(expandedLyrics) >= 32.0 &&
+           CGRectGetMinY(collapsedProgress) - CGRectGetMinY(expandedProgress) >= 22.0 &&
+           CGRectGetHeight(expandedTransportRow) >= 43.5 &&
+           fabs(CGRectGetHeight(collapsedTransportRow) - 34.0) < 1.0,
+           "full screen: collapsed controls recover 33pt total for the lyric viewport");
+    EXPECT(CGRectGetHeight(RootFrame(fullScreen.controlButtons[1], vc)) >= 43.5 &&
+           fabs(fullScreen.controlButtons[1].imageView.transform.a - 0.77) < 0.01 &&
+           fabs(fullScreen.controlButtons[0].imageView.transform.a - 0.77) < 0.01 &&
+           fabs(fullScreen.controlButtons[2].imageView.transform.a - 0.77) < 0.01,
+           "full screen: all three transport glyphs shrink but retain tall tap targets");
     EXPECT(CGRectGetMaxY(collapsedLyrics) < CGRectGetMinY(RootFrame(fullScreen.controlButtons[1], vc)),
            "full screen: collapsed layout keeps lyrics above transport buttons");
     [disclosure sendActionsForControlEvents:UIControlEventTouchUpInside];
@@ -2275,8 +2285,10 @@ static void TestMicrophoneAndFullScreen(void) {
            fabs(CGRectGetHeight(RootFrame(fullScreen.panelView, vc)) -
                 CGRectGetHeight(expandedLyrics)) < 1.0 &&
            fabs(CGRectGetMinY(RootFrame(fullScreen.progressView, vc)) -
-                CGRectGetMinY(expandedProgress)) < 1.0,
-           "full screen: expanding restores metadata, progress position and lyrics layout");
+                CGRectGetMinY(expandedProgress)) < 1.0 &&
+           fabs(CGRectGetHeight(RootFrame(transportStack, vc)) - 44.0) < 1.0 &&
+           fabs(fullScreen.controlButtons[1].imageView.transform.a - 1.0) < 0.01,
+           "full screen: expanding restores button size and original footer geometry");
 
     // Pressing dims just the waveform without changing its hit target or
     // navigating. Drag-out, drag-in, and cancellation restore the right state.
