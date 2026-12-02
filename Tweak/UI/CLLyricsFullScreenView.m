@@ -39,6 +39,16 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     BOOL _songDetailsCollapsed;
     NSLayoutConstraint *_progressToSongConstraint;
     NSLayoutConstraint *_progressToFooterConstraint;
+    // Expanded/narrow uses stacked controls and timeline; wide collapsed
+    // switches to 50/50 inline timeline-left, controls-right constraints.
+    NSLayoutConstraint *_progressExpandedLeadingConstraint;
+    NSLayoutConstraint *_progressExpandedTrailingConstraint;
+    NSLayoutConstraint *_progressInlineLeadingConstraint;
+    NSLayoutConstraint *_progressInlineTrailingConstraint;
+    NSLayoutConstraint *_progressInlineCenterYConstraint;
+    NSLayoutConstraint *_transportInlineBottomConstraint;
+    NSLayoutConstraint *_nowPlayingInlineTrailingConstraint;
+    BOOL _inlineFooterActive;
     CLSongMarquee *_titleMarquee;
     CLSongMarquee *_artistMarquee;
     UIButton *_previousButton;
@@ -341,6 +351,22 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _progressToFooterConstraint = [_progressRow.bottomAnchor
         constraintEqualToAnchor:self.bottomAnchor constant:-CLLayoutFullScreenFooterBottom];
 
+    _progressExpandedLeadingConstraint = [_progressRow.leadingAnchor
+        constraintEqualToAnchor:self.leadingAnchor constant:kCLFullScreenRowLeading];
+    _progressExpandedTrailingConstraint = [self.trailingAnchor
+        constraintEqualToAnchor:_progressRow.trailingAnchor constant:kCLFullScreenRowTrailing];
+    _progressInlineLeadingConstraint = [_progressRow.leadingAnchor
+        constraintEqualToAnchor:self.leadingAnchor constant:CLLayoutFullScreenInlineLeftInset];
+    _progressInlineTrailingConstraint = [_progressRow.trailingAnchor
+        constraintEqualToAnchor:self.centerXAnchor constant:-CLLayoutFullScreenInlineLeftCentreGap];
+    _progressInlineCenterYConstraint = [_progressRow.centerYAnchor
+        constraintEqualToAnchor:buttons.centerYAnchor];
+    _transportInlineBottomConstraint = [buttons.bottomAnchor
+        constraintEqualToAnchor:self.bottomAnchor constant:-CLLayoutFullScreenInlineBottomInset];
+    _nowPlayingInlineTrailingConstraint = [_nowPlayingButton.trailingAnchor
+        constraintEqualToAnchor:_songDetailsToggleButton.leadingAnchor
+        constant:-CLLayoutFullScreenInlineControlGap];
+
     [NSLayoutConstraint activateConstraints:@[
         [_panelView.topAnchor constraintEqualToAnchor:self.topAnchor constant:CLLayoutFullScreenLyricsTop],
         [_panelView.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:CLLayoutFullPanelLyricsInset],
@@ -358,8 +384,8 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
 
         _progressToSongConstraint,
         [_progressRow.heightAnchor constraintEqualToConstant:kCLFullScreenProgressHeight],
-        [_progressRow.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:kCLFullScreenRowLeading],
-        [self.trailingAnchor constraintEqualToAnchor:_progressRow.trailingAnchor constant:kCLFullScreenRowTrailing],
+        _progressExpandedLeadingConstraint,
+        _progressExpandedTrailingConstraint,
 
         _transportRowHeightConstraint,
         _transportWidthConstraint,
@@ -432,10 +458,8 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     // timeline, and bottom edge of the lyric viewport together.
     [self layoutIfNeeded];
     _songDetailsCollapsed = collapsed;
-    _progressToSongConstraint.active = NO;
-    _progressToFooterConstraint.active = NO;
-    if (collapsed) _progressToFooterConstraint.active = YES;
-    else _progressToSongConstraint.active = YES;
+    // cl_updateFooterMetrics switches all necessary constraints as one mode
+    // change, including the wide inline and narrow stacked variants.
     // Use a 34pt transport row when metadata is hidden. The buttons retain
     // full-sized touch targets and the stack accepts touches beyond its
     // shorter layout bounds, while their images become visibly smaller.
@@ -489,7 +513,54 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     CGFloat width = CGRectGetWidth(self.bounds);
     CGFloat scale = CLLayoutFullScreenSpacingScale(CGRectGetHeight(self.bounds));
     BOOL compact = CLLayoutFullScreenUsesCompactFooter(width);
-    CGFloat gap = CLLayoutFullScreenFooterGapForWidth(width);
+    BOOL inlineFooter = _songDetailsCollapsed &&
+                        CLLayoutFullScreenUsesInlineCollapsedFooter(width);
+
+    // Constraints must be mutually exclusive: the progress row cannot sit
+    // below the transport and alongside it at the same time. Also handle
+    // resizing/rotation while the song metadata is already collapsed.
+    if (inlineFooter != _inlineFooterActive) {
+        if (inlineFooter) {
+            [NSLayoutConstraint deactivateConstraints:@[
+                _progressBelowTransportConstraint,
+                _transportLeadingCenterConstraint,
+                _progressExpandedLeadingConstraint,
+                _progressExpandedTrailingConstraint,
+                _progressToSongConstraint,
+                _progressToFooterConstraint,
+            ]];
+            [NSLayoutConstraint activateConstraints:@[
+                _progressInlineLeadingConstraint,
+                _progressInlineTrailingConstraint,
+                _progressInlineCenterYConstraint,
+                _transportInlineBottomConstraint,
+                _nowPlayingInlineTrailingConstraint,
+            ]];
+        } else {
+            [NSLayoutConstraint deactivateConstraints:@[
+                _progressInlineLeadingConstraint,
+                _progressInlineTrailingConstraint,
+                _progressInlineCenterYConstraint,
+                _transportInlineBottomConstraint,
+                _nowPlayingInlineTrailingConstraint,
+            ]];
+            [NSLayoutConstraint activateConstraints:@[
+                _progressExpandedLeadingConstraint,
+                _progressExpandedTrailingConstraint,
+                _progressBelowTransportConstraint,
+                _transportLeadingCenterConstraint,
+            ]];
+        }
+        _inlineFooterActive = inlineFooter;
+    }
+    if (!inlineFooter) {
+        // Original expanded player or narrow-screen collapsed fallback.
+        _progressToSongConstraint.active = !_songDetailsCollapsed;
+        _progressToFooterConstraint.active = _songDetailsCollapsed;
+    }
+
+    CGFloat gap = inlineFooter ? CLLayoutFullScreenInlineSeparatorGap :
+                  CLLayoutFullScreenFooterGapForWidth(width);
     _progressBelowTransportConstraint.constant = -CLLayoutFullScreenCompactGap * scale;
     _lyricsBelowSongConstraint.constant = -CLLayoutFullScreenLyricsGap * scale;
     _nowPlayingWidthConstraint.constant = CLLayoutFullScreenNowPlayingWidthForWidth(width);

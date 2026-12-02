@@ -319,6 +319,18 @@ static void CLTestFullScreenFooterGeometry(void) {
     CL_ASSERT_NEAR(CLLayoutFullScreenCollapsedRowHeight, 34.0, 0.01);
     CL_ASSERT_NEAR(CLLayoutFullScreenCollapsedTransportWidthForWidth(800.0, 36.0), 168.0, 0.01);
     CL_ASSERT_NEAR(CLLayoutFullScreenCollapsedTransportWidthForWidth(300.0, 36.0), 108.0, 0.01);
+    CL_ASSERT_TRUE(CLLayoutFullScreenUsesInlineCollapsedFooter(800.0));
+    CL_ASSERT_TRUE(CLLayoutFullScreenUsesInlineCollapsedFooter(600.0));
+    CL_ASSERT_TRUE(!CLLayoutFullScreenUsesInlineCollapsedFooter(560.0));
+    CGRect inlineProgress = CLLayoutFullScreenInlineProgressRect(wide);
+    CGRect inlineControls = CLLayoutFullScreenInlineTransportRect(wide);
+    CGRect inlineLyrics = CLLayoutFullScreenInlineLyricsRect(wide);
+    CL_ASSERT_RECT(inlineProgress, 18.0, 447.0, 368.0, 14.0);
+    CL_ASSERT_RECT(inlineControls, 511.0, 437.0, 168.0, 34.0);
+    CL_ASSERT_NEAR(CGRectGetMidY(inlineProgress), CGRectGetMidY(inlineControls), 0.01);
+    CL_ASSERT_TRUE(CGRectGetMaxX(inlineProgress) < CGRectGetMidX(wide));
+    CL_ASSERT_TRUE(CGRectGetMinX(inlineControls) > CGRectGetMidX(wide));
+    CL_ASSERT_TRUE(CGRectGetHeight(inlineLyrics) - CGRectGetHeight(CLLayoutFullScreenLyricsRect(wide)) > 49.0);
     CL_ASSERT_TRUE(CGRectGetHeight(CLLayoutFullScreenLyricsRect(wide)) > 370.0);
 
     // A narrow screen retains all four 44pt-sized controls and dock-adjacent metadata.

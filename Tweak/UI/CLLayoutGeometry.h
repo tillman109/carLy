@@ -220,6 +220,17 @@ static const CGFloat CLLayoutFullScreenRowHeight = 44.0;
 // Interactive controls retain their 44pt tall targets while their glyphs shrink.
 static const CGFloat CLLayoutFullScreenCollapsedRowHeight = 34.0;
 static const CGFloat CLLayoutFullScreenCollapsedTransportWidth = 168.0;
+// Wide collapsed CarPlay: one low-profile footer row, half timeline and half
+// controls. Narrow screens keep the established two-row fallback.
+static const CGFloat CLLayoutFullScreenInlineMinimumWidth = 600.0;
+static const CGFloat CLLayoutFullScreenInlineLeftInset = 18.0;
+static const CGFloat CLLayoutFullScreenInlineLeftCentreGap = 14.0;
+static const CGFloat CLLayoutFullScreenInlineBottomInset = 9.0;
+static const CGFloat CLLayoutFullScreenInlineControlGap = 4.0;
+static const CGFloat CLLayoutFullScreenInlineSeparatorGap = 8.0;
+static inline BOOL CLLayoutFullScreenUsesInlineCollapsedFooter(CGFloat width) {
+    return width >= CLLayoutFullScreenInlineMinimumWidth;
+}
 static const CGFloat CLLayoutFullScreenRowLeading = 27.0, CLLayoutFullScreenRowTrailing = 27.0;
 static const CGFloat CLLayoutFullScreenProgressHeight = 14.0;
 static const CGFloat CLLayoutFullScreenProgressThickness = 3.0;
@@ -316,6 +327,38 @@ static inline CGRect CLLayoutFullScreenLyricsRect(CGRect safe) {
     return CGRectMake(CGRectGetMinX(safe) + CLLayoutFullPanelLyricsInset, top,
                       MAX(0.0, CGRectGetWidth(safe) - 2.0 * CLLayoutFullPanelLyricsInset),
                       MAX(0.0, CGRectGetMinY(row) - gap - top));
+}
+
+// Reference rectangles for wide collapsed footer — live Auto Layout is
+// switched to these same anchors when song details are hidden.
+static inline CGRect CLLayoutFullScreenInlineTransportRect(CGRect safe) {
+    CGFloat x = CGRectGetMaxX(safe) - 12.0 /* expand button right inset */ -
+                44.0 /* expand target */ - CLLayoutFullScreenInlineControlGap -
+                44.0 /* return waveform target */ -
+                2.0 * CLLayoutFullScreenInlineSeparatorGap -
+                CLLayoutFullScreenFooterSeparatorWidth -
+                CLLayoutFullScreenCollapsedTransportWidth;
+    return CGRectMake(x,
+                      CGRectGetMaxY(safe) - CLLayoutFullScreenInlineBottomInset -
+                      CLLayoutFullScreenCollapsedRowHeight,
+                      CLLayoutFullScreenCollapsedTransportWidth,
+                      CLLayoutFullScreenCollapsedRowHeight);
+}
+static inline CGRect CLLayoutFullScreenInlineProgressRect(CGRect safe) {
+    CGRect transport = CLLayoutFullScreenInlineTransportRect(safe);
+    return CGRectMake(CGRectGetMinX(safe) + CLLayoutFullScreenInlineLeftInset,
+                      CGRectGetMidY(transport) - CLLayoutFullScreenProgressHeight / 2.0,
+                      CGRectGetWidth(safe) / 2.0 - CLLayoutFullScreenInlineLeftInset -
+                      CLLayoutFullScreenInlineLeftCentreGap,
+                      CLLayoutFullScreenProgressHeight);
+}
+static inline CGRect CLLayoutFullScreenInlineLyricsRect(CGRect safe) {
+    CGRect transport = CLLayoutFullScreenInlineTransportRect(safe);
+    CGFloat top = CGRectGetMinY(safe) + CLLayoutFullScreenLyricsTop;
+    CGFloat gap = CLLayoutFullScreenLyricsGap * CLLayoutFullScreenSpacingScale(CGRectGetHeight(safe));
+    return CGRectMake(CGRectGetMinX(safe) + CLLayoutFullPanelLyricsInset, top,
+                      MAX(0.0, CGRectGetWidth(safe) - 2.0 * CLLayoutFullPanelLyricsInset),
+                      MAX(0.0, CGRectGetMinY(transport) - gap - top));
 }
 
 #pragma mark - Panel font fit (CLLyricsPanelView in the car, CLLayoutPreviewView in Settings)

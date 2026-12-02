@@ -2267,11 +2267,25 @@ static void TestMicrophoneAndFullScreen(void) {
     CGRect collapsedTransportRow = RootFrame(transportStack, vc);
     EXPECT(fullScreen.isSongDetailsCollapsed && songStack.isHidden &&
            [disclosure.accessibilityLabel isEqualToString:@"Show song details"] &&
-           CGRectGetHeight(collapsedLyrics) - CGRectGetHeight(expandedLyrics) >= 32.0 &&
-           CGRectGetMinY(collapsedProgress) - CGRectGetMinY(expandedProgress) >= 22.0 &&
+           CGRectGetHeight(collapsedLyrics) - CGRectGetHeight(expandedLyrics) >= 49.0 &&
+           CGRectGetMinY(collapsedTransportRow) > CGRectGetMinY(expandedTransportRow) &&
            CGRectGetHeight(expandedTransportRow) >= 43.5 &&
            fabs(CGRectGetHeight(collapsedTransportRow) - 34.0) < 1.0,
-           "full screen: collapsed controls recover 33pt total for the lyric viewport");
+           "full screen: wide 50/50 footer returns about 51pt to lyrics");
+    CGRect collapsedReturn = RootFrame(fullScreen.nowPlayingButton, vc);
+    CGRect collapsedDisclosure = RootFrame(disclosure, vc);
+    EXPECT(CGRectGetMinX(collapsedProgress) >= 17.0 &&
+           CGRectGetMaxX(collapsedProgress) < 400.0 &&
+           CGRectGetMinX(collapsedTransportRow) > 400.0 &&
+           CGRectGetMinX(collapsedReturn) > CGRectGetMaxX(collapsedTransportRow) &&
+           CGRectGetMinX(collapsedDisclosure) >= CGRectGetMaxX(collapsedReturn) &&
+           fabs(CGRectGetMidY(collapsedProgress) - CGRectGetMidY(collapsedTransportRow)) < 1.0,
+           "full screen: elapsed, progress and remaining stay left; all five controls stay right");
+    NSArray<UILabel *> *collapsedTimes = LabelsIn(fullScreen.progressView);
+    EXPECT(collapsedTimes.count == 2 &&
+           [collapsedTimes.firstObject.text isEqualToString:@"0:50"] &&
+           [collapsedTimes.lastObject.text isEqualToString:@"-2:30"],
+           "full screen: both time counters remain either side of left-half progress bar");
     EXPECT(CGRectGetHeight(RootFrame(fullScreen.controlButtons[1], vc)) >= 43.5 &&
            fabs(fullScreen.controlButtons[1].imageView.transform.a - 0.77) < 0.01 &&
            fabs(fullScreen.controlButtons[0].imageView.transform.a - 0.77) < 0.01 &&
@@ -2286,9 +2300,11 @@ static void TestMicrophoneAndFullScreen(void) {
                 CGRectGetHeight(expandedLyrics)) < 1.0 &&
            fabs(CGRectGetMinY(RootFrame(fullScreen.progressView, vc)) -
                 CGRectGetMinY(expandedProgress)) < 1.0 &&
+           fabs(CGRectGetWidth(RootFrame(fullScreen.progressView, vc)) -
+                CGRectGetWidth(expandedProgress)) < 1.0 &&
            fabs(CGRectGetHeight(RootFrame(transportStack, vc)) - 44.0) < 1.0 &&
            fabs(fullScreen.controlButtons[1].imageView.transform.a - 1.0) < 0.01,
-           "full screen: expanding restores button size and original footer geometry");
+           "full screen: expanding restores full-width progress and original footer geometry");
 
     // Pressing dims just the waveform without changing its hit target or
     // navigating. Drag-out, drag-in, and cancellation restore the right state.
