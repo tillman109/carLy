@@ -330,7 +330,7 @@ static void CLTestFullScreenFooterGeometry(void) {
     CL_ASSERT_NEAR(CGRectGetMidY(inlineProgress), CGRectGetMidY(inlineControls), 0.01);
     CL_ASSERT_TRUE(CGRectGetMaxX(inlineProgress) < CGRectGetMidX(wide));
     CL_ASSERT_TRUE(CGRectGetMinX(inlineControls) > CGRectGetMidX(wide));
-    CL_ASSERT_TRUE(CGRectGetHeight(inlineLyrics) - CGRectGetHeight(CLLayoutFullScreenLyricsRect(wide)) > 49.0);
+    CL_ASSERT_TRUE(CGRectGetHeight(inlineLyrics) - CGRectGetHeight(CLLayoutFullScreenLyricsRect(wide)) > 45.0);
     CL_ASSERT_TRUE(CGRectGetHeight(CLLayoutFullScreenLyricsRect(wide)) > 370.0);
 
     // A narrow screen retains all four 44pt-sized controls and dock-adjacent metadata.

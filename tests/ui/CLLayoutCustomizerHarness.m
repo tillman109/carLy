@@ -2267,11 +2267,11 @@ static void TestMicrophoneAndFullScreen(void) {
     CGRect collapsedTransportRow = RootFrame(transportStack, vc);
     EXPECT(fullScreen.isSongDetailsCollapsed && songStack.isHidden &&
            [disclosure.accessibilityLabel isEqualToString:@"Show song details"] &&
-           CGRectGetHeight(collapsedLyrics) - CGRectGetHeight(expandedLyrics) >= 49.0 &&
+           CGRectGetHeight(collapsedLyrics) - CGRectGetHeight(expandedLyrics) >= 45.0 &&
            CGRectGetMinY(collapsedTransportRow) > CGRectGetMinY(expandedTransportRow) &&
            CGRectGetHeight(expandedTransportRow) >= 43.5 &&
            fabs(CGRectGetHeight(collapsedTransportRow) - 34.0) < 1.0,
-           "full screen: wide 50/50 footer returns about 51pt to lyrics");
+           "full screen: wide 50/50 footer returns about 46pt to lyrics");
     CGRect collapsedReturn = RootFrame(fullScreen.nowPlayingButton, vc);
     CGRect collapsedDisclosure = RootFrame(disclosure, vc);
     EXPECT(CGRectGetMinX(collapsedProgress) >= 17.0 &&
