@@ -321,7 +321,8 @@ static void CLTestFullScreenFooterGeometry(void) {
     CL_ASSERT_NEAR(CLLayoutFullScreenCollapsedTransportWidthForWidth(300.0, 36.0), 108.0, 0.01);
     CL_ASSERT_TRUE(CLLayoutFullScreenUsesInlineCollapsedFooter(800.0));
     CL_ASSERT_TRUE(CLLayoutFullScreenUsesInlineCollapsedFooter(600.0));
-    CL_ASSERT_TRUE(!CLLayoutFullScreenUsesInlineCollapsedFooter(560.0));
+    CL_ASSERT_TRUE(CLLayoutFullScreenUsesInlineCollapsedFooter(400.0));
+    CL_ASSERT_TRUE(!CLLayoutFullScreenUsesInlineCollapsedFooter(300.0));
     CGRect inlineProgress = CLLayoutFullScreenInlineProgressRect(wide);
     CGRect inlineControls = CLLayoutFullScreenInlineTransportRect(wide);
     CGRect inlineLyrics = CLLayoutFullScreenInlineLyricsRect(wide);
@@ -331,6 +332,16 @@ static void CLTestFullScreenFooterGeometry(void) {
     CL_ASSERT_TRUE(CGRectGetMaxX(inlineProgress) < CGRectGetMidX(wide));
     CL_ASSERT_TRUE(CGRectGetMinX(inlineControls) > CGRectGetMidX(wide));
     CL_ASSERT_TRUE(CGRectGetHeight(inlineLyrics) - CGRectGetHeight(CLLayoutFullScreenLyricsRect(wide)) > 45.0);
+    CGRect winPlay = CGRectMake(0.0, 0.0, 400.0, 480.0);
+    CGRect compactTimeline = CLLayoutFullScreenInlineProgressRect(winPlay);
+    CGRect compactControls = CLLayoutFullScreenInlineTransportRect(winPlay);
+    CL_ASSERT_RECT(compactTimeline, 12.0, 447.0, 141.0, 14.0);
+    CL_ASSERT_RECT(compactControls, 161.0, 437.0, 132.0, 34.0);
+    CL_ASSERT_TRUE(CGRectGetMaxX(compactTimeline) + 8.0 <= CGRectGetMinX(compactControls));
+    CL_ASSERT_TRUE(CGRectGetMinX(compactControls) > 0.0 &&
+                   CGRectGetMaxX(compactControls) < CGRectGetWidth(winPlay));
+    CL_ASSERT_TRUE(CGRectGetHeight(CLLayoutFullScreenInlineLyricsRect(winPlay)) >
+                   CGRectGetHeight(CLLayoutFullScreenLyricsRect(winPlay)) + 45.0);
     CL_ASSERT_TRUE(CGRectGetHeight(CLLayoutFullScreenLyricsRect(wide)) > 370.0);
 
     // A narrow screen retains all four 44pt-sized controls and dock-adjacent metadata.

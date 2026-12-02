@@ -2293,6 +2293,24 @@ static void TestMicrophoneAndFullScreen(void) {
            "full screen: all three transport glyphs shrink but retain tall tap targets");
     EXPECT(CGRectGetMaxY(collapsedLyrics) < CGRectGetMinY(RootFrame(fullScreen.controlButtons[1], vc)),
            "full screen: collapsed layout keeps lyrics above transport buttons");
+
+    // Regression: WinPlay can render an 800px screenshot from a 400pt UIKit
+    // view. That must still use the inline footer, not the old stacked path.
+    vc.view.frame = CGRectMake(0.0, 0.0, 400.0, 480.0);
+    Pump(); Layout(vc); Layout(vc);
+    CGRect narrowInlineProgress = RootFrame(fullScreen.progressView, vc);
+    CGRect narrowInlineTransport = RootFrame(transportStack, vc);
+    CGRect narrowInlineReturn = RootFrame(fullScreen.nowPlayingButton, vc);
+    CGRect narrowInlineDisclosure = RootFrame(disclosure, vc);
+    EXPECT(fabs(CGRectGetWidth(fullScreen.bounds) - 400.0) < 1.0 &&
+           CGRectGetMaxX(narrowInlineProgress) <= CGRectGetMinX(narrowInlineTransport) - 6.0 &&
+           CGRectGetMinX(narrowInlineTransport) > 150.0 &&
+           CGRectGetMaxX(narrowInlineDisclosure) <= 400.5 &&
+           CGRectGetMinX(narrowInlineReturn) > CGRectGetMaxX(narrowInlineTransport) &&
+           fabs(CGRectGetMidY(narrowInlineProgress) - CGRectGetMidY(narrowInlineTransport)) < 1.0,
+           "400pt WinPlay: timer and transport share one footer row with full-size touch targets");
+    vc.view.frame = CGRectMake(0.0, 0.0, 800.0, 480.0);
+    Pump(); Layout(vc); Layout(vc);
     [disclosure sendActionsForControlEvents:UIControlEventTouchUpInside];
     [fullScreen layoutIfNeeded];
     EXPECT(!fullScreen.isSongDetailsCollapsed && !songStack.isHidden &&

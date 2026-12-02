@@ -222,12 +222,47 @@ static const CGFloat CLLayoutFullScreenCollapsedRowHeight = 34.0;
 static const CGFloat CLLayoutFullScreenCollapsedTransportWidth = 168.0;
 // Wide collapsed CarPlay: one low-profile footer row, half timeline and half
 // controls. Narrow screens keep the established two-row fallback.
-static const CGFloat CLLayoutFullScreenInlineMinimumWidth = 600.0;
+// CarPlay screenshots can be 800 physical pixels but only ~400 UIKit points.
+// At that size a strict 50/50 split cannot hold five 44pt touch targets, so
+// retain the single-row design with a slightly larger right control region.
+static const CGFloat CLLayoutFullScreenInlineMinimumWidth = 380.0;
 static const CGFloat CLLayoutFullScreenInlineLeftInset = 18.0;
 static const CGFloat CLLayoutFullScreenInlineLeftCentreGap = 14.0;
 static const CGFloat CLLayoutFullScreenInlineBottomInset = 9.0;
 static const CGFloat CLLayoutFullScreenInlineControlGap = 4.0;
 static const CGFloat CLLayoutFullScreenInlineSeparatorGap = 8.0;
+static const CGFloat CLLayoutFullScreenInlineNarrowSeparatorGap = 4.0;
+static const CGFloat CLLayoutFullScreenInlineNarrowRightInset = 8.0;
+static const CGFloat CLLayoutFullScreenInlineNarrowProgressInset = 12.0;
+static inline BOOL CLLayoutFullScreenInlineUsesNarrowSplit(CGFloat width) {
+    return width < 600.0;
+}
+static inline CGFloat CLLayoutFullScreenInlineControlGapForWidth(CGFloat width) {
+    return CLLayoutFullScreenInlineUsesNarrowSplit(width) ? 2.0 : CLLayoutFullScreenInlineControlGap;
+}
+static inline CGFloat CLLayoutFullScreenInlineSeparatorGapForWidth(CGFloat width) {
+    return CLLayoutFullScreenInlineUsesNarrowSplit(width) ?
+        CLLayoutFullScreenInlineNarrowSeparatorGap : CLLayoutFullScreenInlineSeparatorGap;
+}
+static inline CGFloat CLLayoutFullScreenInlineRightInsetForWidth(CGFloat width) {
+    return CLLayoutFullScreenInlineUsesNarrowSplit(width) ?
+        CLLayoutFullScreenInlineNarrowRightInset : 12.0;
+}
+static inline CGFloat CLLayoutFullScreenInlineTransportWidthForWidth(CGFloat width) {
+    return CLLayoutFullScreenInlineUsesNarrowSplit(width) ? 132.0 :
+        CLLayoutFullScreenCollapsedTransportWidth;
+}
+static inline CGFloat CLLayoutFullScreenInlineControlStartForWidth(CGFloat width) {
+    return width - CLLayoutFullScreenInlineRightInsetForWidth(width) - 44.0 -
+           CLLayoutFullScreenInlineControlGapForWidth(width) - 44.0 -
+           2.0 * CLLayoutFullScreenInlineSeparatorGapForWidth(width) -
+           CLLayoutFullScreenFooterSeparatorWidth -
+           CLLayoutFullScreenInlineTransportWidthForWidth(width);
+}
+static inline CGFloat CLLayoutFullScreenInlineProgressEndForWidth(CGFloat width) {
+    return MIN(width / 2.0 - CLLayoutFullScreenInlineLeftCentreGap,
+               CLLayoutFullScreenInlineControlStartForWidth(width) - 8.0);
+}
 static inline BOOL CLLayoutFullScreenUsesInlineCollapsedFooter(CGFloat width) {
     return width >= CLLayoutFullScreenInlineMinimumWidth;
 }
@@ -332,24 +367,22 @@ static inline CGRect CLLayoutFullScreenLyricsRect(CGRect safe) {
 // Reference rectangles for wide collapsed footer — live Auto Layout is
 // switched to these same anchors when song details are hidden.
 static inline CGRect CLLayoutFullScreenInlineTransportRect(CGRect safe) {
-    CGFloat x = CGRectGetMaxX(safe) - 12.0 /* expand button right inset */ -
-                44.0 /* expand target */ - CLLayoutFullScreenInlineControlGap -
-                44.0 /* return waveform target */ -
-                2.0 * CLLayoutFullScreenInlineSeparatorGap -
-                CLLayoutFullScreenFooterSeparatorWidth -
-                CLLayoutFullScreenCollapsedTransportWidth;
+    CGFloat width = CGRectGetWidth(safe);
+    CGFloat x = CGRectGetMinX(safe) + CLLayoutFullScreenInlineControlStartForWidth(width);
     return CGRectMake(x,
                       CGRectGetMaxY(safe) - CLLayoutFullScreenInlineBottomInset -
                       CLLayoutFullScreenCollapsedRowHeight,
-                      CLLayoutFullScreenCollapsedTransportWidth,
+                      CLLayoutFullScreenInlineTransportWidthForWidth(width),
                       CLLayoutFullScreenCollapsedRowHeight);
 }
 static inline CGRect CLLayoutFullScreenInlineProgressRect(CGRect safe) {
     CGRect transport = CLLayoutFullScreenInlineTransportRect(safe);
-    return CGRectMake(CGRectGetMinX(safe) + CLLayoutFullScreenInlineLeftInset,
+    CGFloat width = CGRectGetWidth(safe);
+    CGFloat inset = CLLayoutFullScreenInlineUsesNarrowSplit(width) ?
+        CLLayoutFullScreenInlineNarrowProgressInset : CLLayoutFullScreenInlineLeftInset;
+    return CGRectMake(CGRectGetMinX(safe) + inset,
                       CGRectGetMidY(transport) - CLLayoutFullScreenProgressHeight / 2.0,
-                      CGRectGetWidth(safe) / 2.0 - CLLayoutFullScreenInlineLeftInset -
-                      CLLayoutFullScreenInlineLeftCentreGap,
+                      MAX(0.0, CLLayoutFullScreenInlineProgressEndForWidth(width) - inset),
                       CLLayoutFullScreenProgressHeight);
 }
 static inline CGRect CLLayoutFullScreenInlineLyricsRect(CGRect safe) {

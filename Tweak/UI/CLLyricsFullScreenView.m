@@ -48,6 +48,7 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     NSLayoutConstraint *_progressInlineCenterYConstraint;
     NSLayoutConstraint *_transportInlineBottomConstraint;
     NSLayoutConstraint *_nowPlayingInlineTrailingConstraint;
+    NSLayoutConstraint *_songDetailsToggleTrailingConstraint;
     BOOL _inlineFooterActive;
     CLSongMarquee *_titleMarquee;
     CLSongMarquee *_artistMarquee;
@@ -366,6 +367,8 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _nowPlayingInlineTrailingConstraint = [_nowPlayingButton.trailingAnchor
         constraintEqualToAnchor:_songDetailsToggleButton.leadingAnchor
         constant:-CLLayoutFullScreenInlineControlGap];
+    _songDetailsToggleTrailingConstraint = [_songDetailsToggleButton.trailingAnchor
+        constraintEqualToAnchor:self.trailingAnchor constant:-12.0];
 
     [NSLayoutConstraint activateConstraints:@[
         [_panelView.topAnchor constraintEqualToAnchor:self.topAnchor constant:CLLayoutFullScreenLyricsTop],
@@ -398,7 +401,7 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         [_nowPlayingButton.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
         [_nowPlayingButton.heightAnchor constraintEqualToConstant:CLLayoutFullScreenNowPlayingHeight],
         _nowPlayingWidthConstraint,
-        [_songDetailsToggleButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-12.0],
+        _songDetailsToggleTrailingConstraint,
         [_songDetailsToggleButton.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
         [_songDetailsToggleButton.widthAnchor constraintEqualToConstant:44.0],
         [_songDetailsToggleButton.heightAnchor constraintEqualToConstant:44.0],
@@ -559,14 +562,25 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         _progressToFooterConstraint.active = _songDetailsCollapsed;
     }
 
-    CGFloat gap = inlineFooter ? CLLayoutFullScreenInlineSeparatorGap :
+    CGFloat gap = inlineFooter ? CLLayoutFullScreenInlineSeparatorGapForWidth(width) :
                   CLLayoutFullScreenFooterGapForWidth(width);
+    _songDetailsToggleTrailingConstraint.constant = inlineFooter ?
+        -CLLayoutFullScreenInlineRightInsetForWidth(width) : -12.0;
+    _nowPlayingInlineTrailingConstraint.constant =
+        -CLLayoutFullScreenInlineControlGapForWidth(width);
+    CGFloat inlineLeading = CLLayoutFullScreenInlineUsesNarrowSplit(width) ?
+        CLLayoutFullScreenInlineNarrowProgressInset : CLLayoutFullScreenInlineLeftInset;
+    _progressInlineLeadingConstraint.constant = inlineLeading;
+    _progressInlineTrailingConstraint.constant =
+        CLLayoutFullScreenInlineProgressEndForWidth(width) - width / 2.0;
     _progressBelowTransportConstraint.constant = -CLLayoutFullScreenCompactGap * scale;
     _lyricsBelowSongConstraint.constant = -CLLayoutFullScreenLyricsGap * scale;
     _nowPlayingWidthConstraint.constant = CLLayoutFullScreenNowPlayingWidthForWidth(width);
-    _transportWidthConstraint.constant = _songDetailsCollapsed
-        ? CLLayoutFullScreenCollapsedTransportWidthForWidth(width, _buttonHeight)
-        : CLLayoutFullScreenTransportWidthForWidth(width, _buttonHeight);
+    _transportWidthConstraint.constant = inlineFooter
+        ? CLLayoutFullScreenInlineTransportWidthForWidth(width)
+        : _songDetailsCollapsed
+            ? CLLayoutFullScreenCollapsedTransportWidthForWidth(width, _buttonHeight)
+            : CLLayoutFullScreenTransportWidthForWidth(width, _buttonHeight);
     _transportToSeparatorConstraint.constant = -gap;
     _separatorToNowPlayingConstraint.constant = -gap;
     CGFloat groupWidth = _transportWidthConstraint.constant + _nowPlayingWidthConstraint.constant +
@@ -576,8 +590,9 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     // In collapsed mode maintain a 44pt-tall hit area, even though the row
     // itself is 34pt; glyphs are scaled independently to 77% of normal.
     // Expanded mode returns to the host's original button dimensions.
-    CGFloat buttonWidth = _songDetailsCollapsed && !compact
-        ? 44.0 : _buttonHeight + (compact ? 0.0 : kCLFullScreenTransportExtraWidth);
+    CGFloat buttonWidth = inlineFooter
+        ? 44.0 : _songDetailsCollapsed && !compact
+            ? 44.0 : _buttonHeight + (compact ? 0.0 : kCLFullScreenTransportExtraWidth);
     CGFloat touchHeight = _songDetailsCollapsed ? 44.0 : _buttonHeight;
     for (UIButton *button in @[ _previousButton, _playButton, _nextButton ]) {
         for (NSLayoutConstraint *constraint in button.constraints) {
