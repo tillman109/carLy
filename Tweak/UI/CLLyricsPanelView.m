@@ -514,22 +514,29 @@ static UIColor *CLLyricsBlend(UIColor *from, UIColor *to, CGFloat fraction) {
         label.textColor = dimmed ? _style.nextColor : _style.currentColor;
     }
 
-    // Preserve user-selected lyric colours; a small opposing-colour halo
-    // improves readability when album artwork is bright or very dark.
-    // Apply to visible/reused cells only, never in the 30Hz karaoke paint path.
-    if (_adaptiveContrastEnabled && text.length > 0) {
-        UIColor *foreground = dimmed ? _style.nextColor : _style.currentColor;
-        UIColor *resolved = [foreground resolvedColorWithTraitCollection:self.traitCollection];
-        CGFloat r = 0, g = 0, b = 0, a = 0;
-        BOOL rgb = [resolved getRed:&r green:&g blue:&b alpha:&a];
-        CGFloat luminance = rgb ? (0.2126 * r + 0.7152 * g + 0.0722 * b) : 0.8;
-        CGColorRef shadow = (luminance >= 0.52 ? UIColor.blackColor.CGColor
-                                              : UIColor.whiteColor.CGColor);
-        label.layer.shadowColor = shadow;
-        label.layer.shadowOpacity = 0.55;
-        label.layer.shadowRadius = 1.2;
+    // Keep lyrics crisp: ordinary coloured text gets no shadow. Only the
+    // currently sung line receives a very small outline when foreground
+    // brightness is too close to the current CarPlay appearance. No backdrop
+    // sampling is attempted, and word-tick updates never recalculate shadows.
+    BOOL outline = NO;
+    BOOL darkAppearance = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    if (_adaptiveContrastEnabled && text.length > 0 && !dimmed) {
+        UIColor *foreground = [_style.currentColor
+            resolvedColorWithTraitCollection:self.traitCollection];
+        CGFloat r = 0.0, g = 0.0, b = 0.0, a = 0.0;
+        if ([foreground getRed:&r green:&g blue:&b alpha:&a] && a > 0.01) {
+            CGFloat brightness = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            CGFloat expectedBackground = darkAppearance ? 0.12 : 0.90;
+            outline = fabs(brightness - expectedBackground) < 0.24;
+        }
+    }
+    if (outline) {
+        label.layer.shadowColor = darkAppearance ? UIColor.whiteColor.CGColor
+                                                : UIColor.blackColor.CGColor;
+        label.layer.shadowOpacity = 0.16;
+        label.layer.shadowRadius = 0.35;
         label.layer.shadowOffset = CGSizeZero;
-    } else if (label.layer.shadowOpacity > 0.0) {
+    } else if (label.layer.shadowOpacity != 0.0) {
         label.layer.shadowOpacity = 0.0;
     }
 
