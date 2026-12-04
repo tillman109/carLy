@@ -31,6 +31,7 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
 
 @implementation CLLyricsFullScreenView {
     CLLyricsPanelView *_panelView;
+    UIView *_lyricsDivider;
     UILabel *_statusLabel;
     UILabel *_titleLabel;
     UILabel *_artistLabel;
@@ -104,6 +105,10 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
 
 - (CLLyricsPanelView *)panelView {
     return _panelView;
+}
+
+- (UIView *)lyricsDividerView {
+    return _lyricsDivider;
 }
 
 - (NSArray<UIButton *> *)controlButtons {
@@ -180,6 +185,18 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _panelView.fit = CLLayoutPanelFitRows;
     _panelView.hidden = YES;
     [self addSubview:_panelView];
+
+    // Single charcoal hairline exactly where the clipped lyrics disappear.
+    // Anchoring to the viewport (not the controls or progress) keeps it on
+    // the fade boundary in expanded, collapsed and narrow-layout modes.
+    _lyricsDivider = [[UIView alloc] initWithFrame:CGRectZero];
+    _lyricsDivider.translatesAutoresizingMaskIntoConstraints = NO;
+    _lyricsDivider.backgroundColor =
+        [UIColor colorWithWhite:CLLayoutFullScreenLyricsDividerGray
+                         alpha:CLLayoutFullScreenLyricsDividerAlpha];
+    _lyricsDivider.userInteractionEnabled = NO;
+    _lyricsDivider.hidden = YES;
+    [self addSubview:_lyricsDivider];
 
     _statusLabel = [[UILabel alloc] initWithFrame:CGRectZero];
     _statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
@@ -374,6 +391,12 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         [_panelView.topAnchor constraintEqualToAnchor:self.topAnchor constant:CLLayoutFullScreenLyricsTop],
         [_panelView.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:CLLayoutFullPanelLyricsInset],
         [self.trailingAnchor constraintEqualToAnchor:_panelView.trailingAnchor constant:CLLayoutFullPanelLyricsInset],
+        // The bottom pixel of the line follows the bottom of the lyrics clip,
+        // without changing the dimensions of either the panel or the footer.
+        [_lyricsDivider.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [_lyricsDivider.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+        [_lyricsDivider.bottomAnchor constraintEqualToAnchor:_panelView.bottomAnchor],
+        [_lyricsDivider.heightAnchor constraintEqualToConstant:CLLayoutFullScreenLyricsDividerThickness],
         [_statusLabel.centerYAnchor constraintEqualToAnchor:_panelView.centerYAnchor],
         [_statusLabel.leadingAnchor constraintEqualToAnchor:_panelView.leadingAnchor constant:CLLayoutPanelTextInset],
         [_panelView.trailingAnchor constraintEqualToAnchor:_statusLabel.trailingAnchor constant:CLLayoutPanelTextInset],
@@ -609,6 +632,8 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
 - (void)layoutSubviews {
     [super layoutSubviews];
     [self cl_updateFooterMetrics];
+    // No separator across an empty/hidden lyrics viewport
+    _lyricsDivider.hidden = _panelView.hidden;
     [self cl_layoutProgressFill];
     [self cl_updateSongMarquees];
 }

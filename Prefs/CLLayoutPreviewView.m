@@ -485,7 +485,13 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
 /// Centred footer with a collapsible compact title | artist metadata line.
 /// The disclosure remains in the transport row, so it costs no lyric height.
 - (void)cl_drawFullScreenIn:(CGContextRef)context safe:(CGRect)safe model:(CLLayoutPreviewModel *)model {
-    [self cl_drawPanelIn:context rect:CLLayoutFullScreenLyricsRect(safe) fit:CLLayoutPanelFitRows model:model];
+    CGRect lyricViewport = CLLayoutFullScreenLyricsRect(safe);
+    [self cl_drawPanelIn:context rect:lyricViewport fit:CLLayoutPanelFitRows model:model];
+    CGFloat dividerY = CGRectGetMaxY(lyricViewport);
+    CLStrokeLine(context, CGPointMake(CGRectGetMinX(safe), dividerY),
+                 CGPointMake(CGRectGetMaxX(safe), dividerY),
+                 _hairline, [UIColor colorWithWhite:CLLayoutFullScreenLyricsDividerGray
+                                              alpha:CLLayoutFullScreenLyricsDividerAlpha]);
     UIColor *secondary = [UIColor colorWithWhite:1.0 alpha:0.6];
     UIColor *white = [UIColor colorWithWhite:1.0 alpha:0.95];
     CGRect progress = CLLayoutFullScreenProgressRect(safe);

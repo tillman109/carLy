@@ -36,6 +36,8 @@ FOUNDATION_EXPORT UIButton *CLMakeHostStyleButton(BOOL prefersWhite);
 @property (nonatomic, weak, nullable) id<CLLyricsFullScreenViewDelegate> delegate;
 /// The lyrics occupy the viewport above the compact collapsible footer.
 @property (nonatomic, readonly) CLLyricsPanelView *panelView;
+/// Soft charcoal divider anchored to the clipped lyrics fade boundary.
+@property (nonatomic, readonly) UIView *lyricsDividerView;
 /// Previous, play/pause, next — in that order (native Back is outside this view).
 @property (nonatomic, readonly) NSArray<UIButton *> *controlButtons;
 /// Borderless waveform returning to Now Playing, to the right of the transport controls.

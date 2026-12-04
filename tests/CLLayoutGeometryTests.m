@@ -310,6 +310,11 @@ static void CLTestFullScreenFooterGeometry(void) {
     CL_ASSERT_NEAR((CGRectGetMinX(controls) + CGRectGetMaxX(returnIcon)) / 2.0, 400.0, 0.5);
     CL_ASSERT_TRUE(CGRectGetMinX(returnIcon) > CGRectGetMaxX(controls));
     CL_ASSERT_TRUE(CGRectGetMaxY(CLLayoutFullScreenLyricsRect(wide)) < CGRectGetMinY(controls));
+    CL_ASSERT_NEAR(CLLayoutFullScreenLyricsDividerThickness, 1.0, 0.01);
+    CL_ASSERT_TRUE(CLLayoutFullScreenLyricsDividerGray > 0.0 &&
+                   CLLayoutFullScreenLyricsDividerGray < 0.4);
+    CL_ASSERT_TRUE(CLLayoutFullScreenLyricsDividerAlpha > 0.3 &&
+                   CLLayoutFullScreenLyricsDividerAlpha < 0.85);
     CL_ASSERT_TRUE(CGRectGetMaxY(controls) < CGRectGetMinY(CLLayoutFullScreenProgressRect(wide)));
     CL_ASSERT_TRUE(CGRectGetMaxY(CLLayoutFullScreenProgressRect(wide)) <
                    CGRectGetMinY(CLLayoutFullScreenSongInfoRect(wide)));

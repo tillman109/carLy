@@ -2108,6 +2108,17 @@ static void TestMicrophoneAndFullScreen(void) {
     EXPECT(!fullScreen.panelView.isHidden && CGRectGetWidth(fullScreen.panelView.frame) > 700.0,
            "full screen: the lyrics span the width (%s)", NSStringFromCGRect(fullScreen.panelView.frame).UTF8String);
     EXPECT(fullScreen.panelView.fit == CLLayoutPanelFitRows, "full screen: the rows fit");
+    UIView *fadeDivider = fullScreen.lyricsDividerView;
+    CGRect expandedDivider = RootFrame(fadeDivider, vc);
+    CGRect expandedPanel = RootFrame(fullScreen.panelView, vc);
+    EXPECT(fadeDivider && !fadeDivider.isHidden && !fadeDivider.userInteractionEnabled &&
+           fabs(CGRectGetMaxY(expandedDivider) - CGRectGetMaxY(expandedPanel)) < 0.5 &&
+           fabs(CGRectGetHeight(expandedDivider) - CLLayoutFullScreenLyricsDividerThickness) < 0.1 &&
+           fabs(CGRectGetMinX(expandedDivider)) < 0.5 &&
+           fabs(CGRectGetWidth(expandedDivider) - CGRectGetWidth(fullScreen.bounds)) < 0.5 &&
+           fabs(CGColorGetAlpha(fadeDivider.backgroundColor.CGColor) -
+                CLLayoutFullScreenLyricsDividerAlpha) < 0.01,
+           "full screen: subdued single hairline sits at the clipped lyrics boundary");
 
     // Full-screen lyrics has its *own* title/artist labels. The stock Now Playing marquees
     // cannot animate them; verify both layers and scrolling here.
@@ -2265,6 +2276,10 @@ static void TestMicrophoneAndFullScreen(void) {
     CGRect collapsedLyrics = RootFrame(fullScreen.panelView, vc);
     CGRect collapsedProgress = RootFrame(fullScreen.progressView, vc);
     CGRect collapsedTransportRow = RootFrame(transportStack, vc);
+    EXPECT(fabs(CGRectGetMaxY(RootFrame(fadeDivider, vc)) -
+                CGRectGetMaxY(RootFrame(fullScreen.panelView, vc))) < 0.5 &&
+           !fadeDivider.isHidden,
+           "full screen: fade divider follows the lyrics boundary when collapsed");
     EXPECT(fullScreen.isSongDetailsCollapsed && songStack.isHidden &&
            [disclosure.accessibilityLabel isEqualToString:@"Show song details"] &&
            CGRectGetHeight(collapsedLyrics) - CGRectGetHeight(expandedLyrics) >= 45.0 &&
@@ -2302,6 +2317,10 @@ static void TestMicrophoneAndFullScreen(void) {
     CGRect narrowInlineTransport = RootFrame(transportStack, vc);
     CGRect narrowInlineReturn = RootFrame(fullScreen.nowPlayingButton, vc);
     CGRect narrowInlineDisclosure = RootFrame(disclosure, vc);
+    EXPECT(fabs(CGRectGetMaxY(RootFrame(fadeDivider, vc)) -
+                CGRectGetMaxY(RootFrame(fullScreen.panelView, vc))) < 0.5 &&
+           fabs(CGRectGetWidth(RootFrame(fadeDivider, vc)) - 400.0) < 0.5,
+           "400pt WinPlay: fade divider tracks clipping boundary across screen widths");
     EXPECT(fabs(CGRectGetWidth(fullScreen.bounds) - 400.0) < 1.0 &&
            CGRectGetMaxX(narrowInlineProgress) <= CGRectGetMinX(narrowInlineTransport) - 6.0 &&
            CGRectGetMinX(narrowInlineTransport) > 150.0 &&
@@ -2314,6 +2333,8 @@ static void TestMicrophoneAndFullScreen(void) {
     [disclosure sendActionsForControlEvents:UIControlEventTouchUpInside];
     [fullScreen layoutIfNeeded];
     EXPECT(!fullScreen.isSongDetailsCollapsed && !songStack.isHidden &&
+           fabs(CGRectGetMaxY(RootFrame(fadeDivider, vc)) -
+                CGRectGetMaxY(RootFrame(fullScreen.panelView, vc))) < 0.5 &&
            fabs(CGRectGetHeight(RootFrame(fullScreen.panelView, vc)) -
                 CGRectGetHeight(expandedLyrics)) < 1.0 &&
            fabs(CGRectGetMinY(RootFrame(fullScreen.progressView, vc)) -
