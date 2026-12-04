@@ -619,6 +619,11 @@ static UIColor *CLFullScreenDividerColor(void) {
     ]];
     // The line belongs to the playback footer, not the lyrics-only view.
     _lyricsDivider.hidden = YES;
+    // When the transport is hidden, the chevron is a restore control,
+    // regardless of whether the song details were previously collapsed.
+    UIButtonConfiguration *hiddenChevron = _songDetailsToggleButton.configuration;
+    hiddenChevron.image = CLSymbol(@"chevron.up", 12.0, UIImageSymbolWeightMedium);
+    _songDetailsToggleButton.configuration = hiddenChevron;
     _songDetailsToggleButton.accessibilityLabel = @"Show playback controls";
     _songDetailsToggleButton.accessibilityHint = @"Reveal the transport buttons and progress";
     NSTimeInterval duration = UIAccessibilityIsReduceMotionEnabled() ? 0.0 : 0.24;
@@ -645,6 +650,12 @@ static UIColor *CLFullScreenDividerColor(void) {
         _lyricsBelowSongConstraint, _songDetailsToggleNormalCenterConstraint,
     ]];
     _lyricsDivider.hidden = _panelView.hidden;
+    // Restore the ordinary disclosure direction: up for collapsed song
+    // details, down for expanded, without changing the saved state.
+    UIButtonConfiguration *visibleChevron = _songDetailsToggleButton.configuration;
+    visibleChevron.image = CLSymbol(_songDetailsCollapsed ? @"chevron.up" : @"chevron.down",
+                                   12.0, UIImageSymbolWeightMedium);
+    _songDetailsToggleButton.configuration = visibleChevron;
     _songDetailsToggleButton.accessibilityLabel =
         _songDetailsCollapsed ? @"Show song details" : @"Hide song details";
     _songDetailsToggleButton.accessibilityHint =
