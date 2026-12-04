@@ -803,6 +803,9 @@ static void TestPanel(void) {
     EXPECT([tappedLabel.textColor isEqual:[CLLyricsStyle currentStyle].currentColor] &&
            ![[tappedLabel valueForKey:@"wordStyled"] boolValue],
            "wireless seek: tapped sentence is fully bright, with no premature word sweep");
+    EXPECT(tappedLabel.layer.shadowOpacity <= 0.16 + 0.001 &&
+           tappedLabel.layer.shadowRadius <= 0.35 + 0.001,
+           "adaptive contrast: lyric text stays sharp, without the heavy 0.55-opacity halo");
     if (!UIAccessibilityIsReduceMotionEnabled()) {
         EXPECT([tappedLabel.layer animationForKey:@"cl-wireless-seek-pulse"] != nil,
                "wireless seek: only the selected sentence pulses while the karaoke delay is active");
@@ -2409,6 +2412,45 @@ static void TestMicrophoneAndFullScreen(void) {
     [fullScreen applyPrefs];
     EXPECT(!fullScreen.playbackControlsAutoHidden,
            "full screen: auto-hide never activates without an attached playing window");
+
+    // Test the real auto-hide transition on an isolated UIWindow. The normal
+    // fake host intentionally has no window, so it cannot exercise this path.
+    if (!UIAccessibilityIsVoiceOverRunning()) {
+        UIWindow *probeWindow = [[UIWindow alloc] initWithFrame:CGRectMake(0.0, 0.0, 800.0, 480.0)];
+        CLLyricsFullScreenView *probe = [[CLLyricsFullScreenView alloc]
+            initWithFrame:CGRectMake(0.0, 0.0, 800.0, 480.0)];
+        [probeWindow addSubview:probe];
+        probe.panelView.hidden = NO;
+        [probe setPlaying:YES];
+        [probe layoutIfNeeded];
+        CGRect originalChevron = [probe.songDetailsToggleButton
+            convertRect:probe.songDetailsToggleButton.bounds toView:probe];
+        if (probe.window) {
+            ((void (*)(id, SEL))objc_msgSend)(probe, @selector(cl_hidePlaybackControls));
+            [probe layoutIfNeeded];
+            CGRect hiddenChevron = [probe.songDetailsToggleButton
+                convertRect:probe.songDetailsToggleButton.bounds toView:probe];
+            EXPECT(probe.playbackControlsAutoHidden && probe.lyricsDividerView.isHidden &&
+                   fabs(CGRectGetMaxY(hiddenChevron) -
+                        (CGRectGetHeight(probe.bounds) -
+                         CLLayoutFullScreenAutoHiddenChevronBottomInset)) < 1.0 &&
+                   CGRectGetMidY(hiddenChevron) > CGRectGetMidY(originalChevron) + 10.0 &&
+                   fabs(CGRectGetHeight(hiddenChevron) - 44.0) < 1.0,
+                   "auto-hide: divider vanishes and 44pt restore chevron drops toward dock");
+            [probe layoutIfNeeded]; // must not bring the divider back
+            EXPECT(probe.lyricsDividerView.isHidden,
+                   "auto-hide: repeated layout passes never resurrect the divider");
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(probe,
+                @selector(cl_revealPlaybackControls:), NO);
+            [probe layoutIfNeeded];
+            CGRect restoredChevron = [probe.songDetailsToggleButton
+                convertRect:probe.songDetailsToggleButton.bounds toView:probe];
+            EXPECT(!probe.playbackControlsAutoHidden && !probe.lyricsDividerView.isHidden &&
+                   fabs(CGRectGetMidY(restoredChevron) - CGRectGetMidY(originalChevron)) < 1.0,
+                   "auto-hide: reveal restores divider and the original chevron height");
+        }
+        [probe removeFromSuperview];
+    }
     SetPref(CLPrefKeyLyricsAutoHideControls, @NO);
     [fullScreen applyPrefs];
 
