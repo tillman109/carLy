@@ -52,6 +52,10 @@ static NSString *const kCLLastSongDetailsCollapsed = @"lyricsLastCollapsed";
     NSLayoutConstraint *_transportInlineBottomConstraint;
     NSLayoutConstraint *_nowPlayingInlineTrailingConstraint;
     NSLayoutConstraint *_songDetailsToggleTrailingConstraint;
+    // The disclosure follows the playback row normally, but becomes a
+    // dedicated low restore target when controls auto-hide.
+    NSLayoutConstraint *_songDetailsToggleNormalCenterConstraint;
+    NSLayoutConstraint *_songDetailsToggleHiddenBottomConstraint;
     BOOL _inlineFooterActive;
     CLSongMarquee *_titleMarquee;
     CLSongMarquee *_artistMarquee;
@@ -416,6 +420,11 @@ static UIColor *CLFullScreenDividerColor(void) {
         constant:-CLLayoutFullScreenInlineControlGap];
     _songDetailsToggleTrailingConstraint = [_songDetailsToggleButton.trailingAnchor
         constraintEqualToAnchor:self.trailingAnchor constant:-12.0];
+    _songDetailsToggleNormalCenterConstraint = [_songDetailsToggleButton.centerYAnchor
+        constraintEqualToAnchor:buttons.centerYAnchor];
+    _songDetailsToggleHiddenBottomConstraint = [_songDetailsToggleButton.bottomAnchor
+        constraintEqualToAnchor:self.bottomAnchor
+        constant:-CLLayoutFullScreenAutoHiddenChevronBottomInset];
 
     [NSLayoutConstraint activateConstraints:@[
         [_panelView.topAnchor constraintEqualToAnchor:self.topAnchor constant:CLLayoutFullScreenLyricsTop],
@@ -455,7 +464,7 @@ static UIColor *CLFullScreenDividerColor(void) {
         [_nowPlayingButton.heightAnchor constraintEqualToConstant:CLLayoutFullScreenNowPlayingHeight],
         _nowPlayingWidthConstraint,
         _songDetailsToggleTrailingConstraint,
-        [_songDetailsToggleButton.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
+        _songDetailsToggleNormalCenterConstraint,
         [_songDetailsToggleButton.widthAnchor constraintEqualToConstant:44.0],
         [_songDetailsToggleButton.heightAnchor constraintEqualToConstant:44.0],
         _progressBelowTransportConstraint,
@@ -600,8 +609,16 @@ static UIColor *CLFullScreenDividerColor(void) {
     [self layoutIfNeeded];
     _controlsAutoHidden = YES;
     _revealControlsTap.enabled = YES;
-    [NSLayoutConstraint deactivateConstraints:@[ _lyricsBelowSongConstraint ]];
-    [NSLayoutConstraint activateConstraints:@[ _lyricsWhenControlsHiddenConstraint ]];
+    // Keep only one vertical arrow constraint active at a time so it can
+    // slide down without pulling the now-invisible playback row with it.
+    [NSLayoutConstraint deactivateConstraints:@[
+        _lyricsBelowSongConstraint, _songDetailsToggleNormalCenterConstraint,
+    ]];
+    [NSLayoutConstraint activateConstraints:@[
+        _lyricsWhenControlsHiddenConstraint, _songDetailsToggleHiddenBottomConstraint,
+    ]];
+    // The line belongs to the playback footer, not the lyrics-only view.
+    _lyricsDivider.hidden = YES;
     _songDetailsToggleButton.accessibilityLabel = @"Show playback controls";
     _songDetailsToggleButton.accessibilityHint = @"Reveal the transport buttons and progress";
     NSTimeInterval duration = UIAccessibilityIsReduceMotionEnabled() ? 0.0 : 0.24;
@@ -621,8 +638,13 @@ static UIColor *CLFullScreenDividerColor(void) {
     if (!_controlsAutoHidden) { [self cl_scheduleControlAutoHide]; return; }
     _controlsAutoHidden = NO;
     _revealControlsTap.enabled = NO;
-    [NSLayoutConstraint deactivateConstraints:@[ _lyricsWhenControlsHiddenConstraint ]];
-    [NSLayoutConstraint activateConstraints:@[ _lyricsBelowSongConstraint ]];
+    [NSLayoutConstraint deactivateConstraints:@[
+        _lyricsWhenControlsHiddenConstraint, _songDetailsToggleHiddenBottomConstraint,
+    ]];
+    [NSLayoutConstraint activateConstraints:@[
+        _lyricsBelowSongConstraint, _songDetailsToggleNormalCenterConstraint,
+    ]];
+    _lyricsDivider.hidden = _panelView.hidden;
     _songDetailsToggleButton.accessibilityLabel =
         _songDetailsCollapsed ? @"Show song details" : @"Hide song details";
     _songDetailsToggleButton.accessibilityHint =
@@ -753,8 +775,9 @@ static UIColor *CLFullScreenDividerColor(void) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     [self cl_updateFooterMetrics];
-    // No separator across an empty/hidden lyrics viewport
-    _lyricsDivider.hidden = _panelView.hidden;
+    // The separator only divides lyrics from a visible playback footer.
+    // Layout callbacks must not resurrect it while the controls are hidden.
+    _lyricsDivider.hidden = _panelView.hidden || _controlsAutoHidden;
     [self cl_layoutProgressFill];
     [self cl_updateSongMarquees];
 }
