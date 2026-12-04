@@ -2057,6 +2057,14 @@ static void TestMicrophoneAndFullScreen(void) {
     EXPECT(customizer.microphoneButton.superview == stack && stack.arrangedSubviews.count == 6 &&
            LabelsIn(playMode).count > 0, "Lyrics: pill restored with the button");
 
+    // Isolate persisted layout state from previous simulator runs.
+    // Production remembers this choice; tests always begin deterministically.
+    SetPref(CLPrefKeyLyricsRememberCollapsed, @YES);
+    SetPref(CLPrefKeyLyricsSmoothFade, @YES);
+    SetPref(CLPrefKeyLyricsAdaptiveContrast, @YES);
+    SetPref(CLPrefKeyLyricsAutoHideControls, @NO);
+    NSUserDefaults *fullScreenSaved = [[NSUserDefaults alloc] initWithSuiteName:CLPrefsActiveDomain()];
+    [fullScreenSaved removeObjectForKey:@"lyricsLastCollapsed"];
     // Tap it: full screen over the safe area, the host's view hidden under it.
     Tap(customizer.microphoneButton);
     Pump(); Layout(vc); Layout(vc);
@@ -2108,6 +2116,10 @@ static void TestMicrophoneAndFullScreen(void) {
     EXPECT(!fullScreen.panelView.isHidden && CGRectGetWidth(fullScreen.panelView.frame) > 700.0,
            "full screen: the lyrics span the width (%s)", NSStringFromCGRect(fullScreen.panelView.frame).UTF8String);
     EXPECT(fullScreen.panelView.fit == CLLayoutPanelFitRows, "full screen: the rows fit");
+    EXPECT([fullScreen.panelView.layer.mask isKindOfClass:CAGradientLayer.class],
+           "full screen: reusable edge-fade mask is enabled for scrolling lyrics");
+    EXPECT(!fullScreen.playbackControlsAutoHidden,
+           "full screen: controls visible by default without auto-hide");
     UIView *fadeDivider = fullScreen.lyricsDividerView;
     CGRect expandedDivider = RootFrame(fadeDivider, vc);
     CGRect expandedPanel = RootFrame(fullScreen.panelView, vc);
@@ -2323,6 +2335,8 @@ static void TestMicrophoneAndFullScreen(void) {
            CGRectGetHeight(expandedTransportRow) >= 43.5 &&
            fabs(CGRectGetHeight(collapsedTransportRow) - 34.0) < 1.0,
            "full screen: wide 50/50 footer returns about 46pt to lyrics");
+    EXPECT([fullScreenSaved boolForKey:@"lyricsLastCollapsed"],
+           "full screen: collapsing persists the song metadata preference");
     CGRect collapsedReturn = RootFrame(fullScreen.nowPlayingButton, vc);
     CGRect collapsedDisclosure = RootFrame(disclosure, vc);
     EXPECT(CGRectGetMinX(collapsedProgress) >= 17.0 &&
@@ -2380,6 +2394,23 @@ static void TestMicrophoneAndFullScreen(void) {
            fabs(CGRectGetHeight(RootFrame(transportStack, vc)) - 44.0) < 1.0 &&
            fabs(fullScreen.controlButtons[1].imageView.transform.a - 1.0) < 0.01,
            "full screen: expanding restores full-width progress and original footer geometry");
+    EXPECT(![fullScreenSaved boolForKey:@"lyricsLastCollapsed"],
+           "full screen: expanding persists the restored song metadata preference");
+    // Reopening a new overlay restores the user selection without affecting
+    // the existing full-screen view or requiring a CarPlay respawn.
+    [fullScreenSaved setBool:YES forKey:@"lyricsLastCollapsed"];
+    CLLyricsFullScreenView *remembered = [[CLLyricsFullScreenView alloc]
+        initWithFrame:CGRectMake(0.0, 0.0, 800.0, 480.0)];
+    EXPECT(remembered.isSongDetailsCollapsed &&
+           [remembered.songDetailsToggleButton.accessibilityLabel isEqualToString:@"Show song details"],
+           "full screen: new overlay restores remembered collapsed layout");
+    [fullScreenSaved setBool:NO forKey:@"lyricsLastCollapsed"];
+    SetPref(CLPrefKeyLyricsAutoHideControls, @YES);
+    [fullScreen applyPrefs];
+    EXPECT(!fullScreen.playbackControlsAutoHidden,
+           "full screen: auto-hide never activates without an attached playing window");
+    SetPref(CLPrefKeyLyricsAutoHideControls, @NO);
+    [fullScreen applyPrefs];
 
     // Pressing dims just the waveform without changing its hit target or
     // navigating. Drag-out, drag-in, and cancellation restore the right state.
