@@ -311,6 +311,10 @@ static void CLTestFullScreenFooterGeometry(void) {
     CL_ASSERT_TRUE(CGRectGetMinX(returnIcon) > CGRectGetMaxX(controls));
     CL_ASSERT_TRUE(CGRectGetMaxY(CLLayoutFullScreenLyricsRect(wide)) < CGRectGetMinY(controls));
     CL_ASSERT_NEAR(CLLayoutFullScreenLyricsDividerThickness, 1.0, 0.01);
+    // Lower restore chevron stays above the dock with its existing 44pt target.
+    CL_ASSERT_NEAR(CLLayoutFullScreenAutoHiddenChevronBottomInset, 22.0, 0.01);
+    CL_ASSERT_TRUE(CLLayoutFullScreenAutoHiddenChevronBottomInset >
+                   CLLayoutFullScreenFooterBottom);
     CL_ASSERT_NEAR(CLLayoutFullScreenFooterSeparatorWidth,
                    CLLayoutFullScreenLyricsDividerThickness, 0.01);
     CL_ASSERT_TRUE(CLLayoutFullScreenSongSeparatorHeight > 0.0 &&
