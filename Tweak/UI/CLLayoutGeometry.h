@@ -271,6 +271,8 @@ static const CGFloat CLLayoutFullScreenRowLeading = 27.0, CLLayoutFullScreenRowT
 static const CGFloat CLLayoutFullScreenProgressHeight = 14.0;
 static const CGFloat CLLayoutFullScreenProgressThickness = 3.0;
 static const CGFloat CLLayoutFullScreenFooterBottom = 4.0;
+// The restore chevron drops to this safe 44pt target above the dock when controls hide.
+static const CGFloat CLLayoutFullScreenAutoHiddenChevronBottomInset = 22.0;
 static const CGFloat CLLayoutFullScreenFooterSideInset = 27.0;
 static const CGFloat CLLayoutFullScreenCompactGap = 6.0;
 static const CGFloat CLLayoutFullScreenSongInfoHeight = 18.0;
