@@ -285,6 +285,7 @@ static const CGFloat CLLayoutFullScreenLyricsTop = 8.0, CLLayoutFullScreenLyrics
 // Approved lyrics fade-boundary separator: lighter charcoal than pure black.
 // Do not reserve extra vertical space; the rule overlays the panel's bottom edge.
 static const CGFloat CLLayoutFullScreenLyricsDividerThickness = 1.0;
+static const CGFloat CLLayoutFullScreenSongSeparatorHeight = 13.0;
 static const CGFloat CLLayoutFullScreenLyricsDividerGray = 0.18;
 static const CGFloat CLLayoutFullScreenLyricsDividerAlpha = 0.62;
 // The divider is charcoal over a light backdrop and white over a dark one.

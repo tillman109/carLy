@@ -2136,6 +2136,10 @@ static void TestMicrophoneAndFullScreen(void) {
            fabs(lightAlpha - CLLayoutFullScreenLyricsDividerAlpha) < 0.01 &&
            fabs(darkAlpha - CLLayoutFullScreenLyricsDividerAlpha) < 0.01,
            "full screen: divider stays charcoal in light mode and turns white in dark mode");
+    UIView *transportDivider = fullScreen.transportDividerView;
+    EXPECT(transportDivider && fabs(CGRectGetWidth(RootFrame(transportDivider, vc)) -
+           CLLayoutFullScreenLyricsDividerThickness) < 0.1,
+           "full screen: transport divider matches the 1pt lyric rule");
 
     // Full-screen lyrics has its *own* title/artist labels. The stock Now Playing marquees
     // cannot animate them; verify both layers and scrolling here.
@@ -2155,7 +2159,8 @@ static void TestMicrophoneAndFullScreen(void) {
         UIStackView *stack = (UIStackView *)candidate;
         if (stack.arrangedSubviews.count == 3 &&
             [stack.arrangedSubviews[0] isKindOfClass:UILabel.class] &&
-            [stack.arrangedSubviews[1] isKindOfClass:UILabel.class] &&
+            [stack.arrangedSubviews[1] isKindOfClass:UIView.class] &&
+            ![stack.arrangedSubviews[1] isKindOfClass:UILabel.class] &&
             [stack.arrangedSubviews[2] isKindOfClass:UILabel.class]) {
             songStack = stack;
             break;
@@ -2173,8 +2178,20 @@ static void TestMicrophoneAndFullScreen(void) {
         [fullScreen setAccentColor:nil]; // refresh after final Auto Layout geometry
 
         UILabel *song = (UILabel *)songStack.arrangedSubviews[0];
-        UILabel *separator = (UILabel *)songStack.arrangedSubviews[1];
+        UIView *separator = songStack.arrangedSubviews[1];
         UILabel *artist = (UILabel *)songStack.arrangedSubviews[2];
+        // All three separators resolve to precisely the same tint in both themes.
+        for (UIView *rule in @[ fadeDivider, transportDivider, separator ]) {
+            UIColor *light = [rule.backgroundColor resolvedColorWithTraitCollection:lightAppearance];
+            UIColor *dark = [rule.backgroundColor resolvedColorWithTraitCollection:darkAppearance];
+            CGFloat l = 0.0, d = 0.0, la = 0.0, da = 0.0;
+            EXPECT([light getWhite:&l alpha:&la] && [dark getWhite:&d alpha:&da] &&
+                   fabs(l - CLLayoutFullScreenLyricsDividerGray) < 0.01 &&
+                   fabs(d - 1.0) < 0.01 &&
+                   fabs(la - CLLayoutFullScreenLyricsDividerAlpha) < 0.01 &&
+                   fabs(da - CLLayoutFullScreenLyricsDividerAlpha) < 0.01,
+                   "full screen: fade, playback and metadata lines share adaptive colours");
+        }
         CGRect songInfoRect = RootFrame(songStack, vc);
         EXPECT(fabs(CGRectGetMidX(songInfoRect) - 400.0) < 1.0 &&
                CGRectGetMaxY(songInfoRect) >= 475.0 &&
@@ -2182,7 +2199,9 @@ static void TestMicrophoneAndFullScreen(void) {
                CGRectGetWidth(songInfoRect) <= 704.5 &&
                CGRectGetHeight(songInfoRect) <= 18.5 &&
                songStack.axis == UILayoutConstraintAxisHorizontal &&
-               [separator.text isEqualToString:@"│"] && !separator.isHidden &&
+               !separator.isHidden &&
+               fabs(CGRectGetWidth(separator.bounds) - CLLayoutFullScreenLyricsDividerThickness) < 0.1 &&
+               fabs(CGRectGetHeight(separator.bounds) - CLLayoutFullScreenSongSeparatorHeight) < 0.1 &&
                song.font.pointSize < 14.0 && artist.font.pointSize <= 12.0,
                "full screen: compact title and artist share a centred line near the dock");
         BOOL songScrolling = NO, artistScrolling = NO;

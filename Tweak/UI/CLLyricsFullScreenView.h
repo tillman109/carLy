@@ -38,6 +38,8 @@ FOUNDATION_EXPORT UIButton *CLMakeHostStyleButton(BOOL prefersWhite);
 @property (nonatomic, readonly) CLLyricsPanelView *panelView;
 /// Soft charcoal divider anchored to the clipped lyrics fade boundary.
 @property (nonatomic, readonly) UIView *lyricsDividerView;
+/// Matching 1pt separator between Next and Return to Now Playing.
+@property (nonatomic, readonly) UIView *transportDividerView;
 /// Previous, play/pause, next — in that order (native Back is outside this view).
 @property (nonatomic, readonly) NSArray<UIButton *> *controlButtons;
 /// Borderless waveform returning to Now Playing, to the right of the transport controls.

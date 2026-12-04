@@ -35,7 +35,7 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     UILabel *_statusLabel;
     UILabel *_titleLabel;
     UILabel *_artistLabel;
-    UILabel *_songSeparatorLabel;
+    UIView *_songSeparatorView;
     UIButton *_songDetailsToggleButton;
     BOOL _songDetailsCollapsed;
     NSLayoutConstraint *_progressToSongConstraint;
@@ -111,6 +111,10 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     return _lyricsDivider;
 }
 
+- (UIView *)transportDividerView {
+    return _nowPlayingSeparator;
+}
+
 - (NSArray<UIButton *> *)controlButtons {
     return @[ _previousButton, _playButton, _nextButton ];
 }
@@ -166,6 +170,15 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     return [[UIImage systemImageNamed:name withConfiguration:configuration] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
 }
 
+// One appearance-aware rule colour shared by all three iCarLy separators.
+static UIColor *CLFullScreenDividerColor(void) {
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        BOOL dark = traits.userInterfaceStyle == UIUserInterfaceStyleDark;
+        return [UIColor colorWithWhite:CLLayoutFullScreenLyricsDividerGrayForDarkMode(dark)
+                                alpha:CLLayoutFullScreenLyricsDividerAlpha];
+    }];
+}
+
 - (UIButton *)cl_transportButtonWithSymbol:(NSString *)symbol label:(NSString *)label {
     UIButton *button = CLMakeHostStyleButton(YES);
     [button setImage:CLSymbol(symbol, 22.0, UIImageSymbolWeightSemibold) forState:UIControlStateNormal];
@@ -191,11 +204,7 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     // Anchoring to the viewport keeps it in place in every footer layout.
     _lyricsDivider = [[UIView alloc] initWithFrame:CGRectZero];
     _lyricsDivider.translatesAutoresizingMaskIntoConstraints = NO;
-    _lyricsDivider.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
-        BOOL dark = traits.userInterfaceStyle == UIUserInterfaceStyleDark;
-        return [UIColor colorWithWhite:CLLayoutFullScreenLyricsDividerGrayForDarkMode(dark)
-                                alpha:CLLayoutFullScreenLyricsDividerAlpha];
-    }];
+    _lyricsDivider.backgroundColor = CLFullScreenDividerColor();
     _lyricsDivider.userInteractionEnabled = NO;
     _lyricsDivider.hidden = YES;
     [self addSubview:_lyricsDivider];
@@ -222,23 +231,26 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _artistLabel.textColor = UIColor.secondaryLabelColor;
     _artistLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     _artistLabel.textAlignment = NSTextAlignmentCenter;
-    // One compact metadata line: title (semibold) · artist (regular).
-    // Keep the labels separate so each retains its existing seamless marquee
-    // if its text overflows, while short text remains centred as one group.
-    _songSeparatorLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-    // Approved mockup 1: a thin upright separator, not the previous dot.
-    _songSeparatorLabel.text = @"│";
-    _songSeparatorLabel.textColor = [UIColor.separatorColor colorWithAlphaComponent:0.9];
-    _songSeparatorLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightLight];
-    _songSeparatorLabel.textAlignment = NSTextAlignmentCenter;
-    [_songSeparatorLabel setContentCompressionResistancePriority:UILayoutPriorityRequired
+    // Separate title/artist labels preserve their independent marquees; the
+    // 1pt rule replaces the font-dependent Unicode divider.
+    _songSeparatorView = [[UIView alloc] initWithFrame:CGRectZero];
+    _songSeparatorView.translatesAutoresizingMaskIntoConstraints = NO;
+    _songSeparatorView.backgroundColor = CLFullScreenDividerColor();
+    _songSeparatorView.userInteractionEnabled = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [_songSeparatorView.widthAnchor constraintEqualToConstant:CLLayoutFullScreenLyricsDividerThickness],
+        [_songSeparatorView.heightAnchor constraintEqualToConstant:CLLayoutFullScreenSongSeparatorHeight],
+    ]];
+    [_songSeparatorView setContentHuggingPriority:UILayoutPriorityRequired
+                                         forAxis:UILayoutConstraintAxisHorizontal];
+    [_songSeparatorView setContentCompressionResistancePriority:UILayoutPriorityRequired
                                                         forAxis:UILayoutConstraintAxisHorizontal];
     [_titleLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
                                                  forAxis:UILayoutConstraintAxisHorizontal];
     [_artistLabel setContentCompressionResistancePriority:UILayoutPriorityDefaultLow
                                                   forAxis:UILayoutConstraintAxisHorizontal];
     UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:
-        @[ _titleLabel, _songSeparatorLabel, _artistLabel ]];
+        @[ _titleLabel, _songSeparatorView, _artistLabel ]];
     text.translatesAutoresizingMaskIntoConstraints = NO;
     text.axis = UILayoutConstraintAxisHorizontal;
     text.alignment = UIStackViewAlignmentCenter;
@@ -321,7 +333,7 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
 
     _nowPlayingSeparator = [[UIView alloc] initWithFrame:CGRectZero];
     _nowPlayingSeparator.translatesAutoresizingMaskIntoConstraints = NO;
-    _nowPlayingSeparator.backgroundColor = [UIColor.separatorColor colorWithAlphaComponent:0.65];
+    _nowPlayingSeparator.backgroundColor = CLFullScreenDividerColor();
     _nowPlayingSeparator.userInteractionEnabled = NO;
     [self addSubview:_nowPlayingSeparator];
 
@@ -421,7 +433,7 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
         _transportToSeparatorConstraint,
         [_nowPlayingSeparator.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
         [_nowPlayingSeparator.heightAnchor constraintEqualToConstant:32.0],
-        [_nowPlayingSeparator.widthAnchor constraintEqualToConstant:CLLayoutFullScreenFooterSeparatorWidth],
+        [_nowPlayingSeparator.widthAnchor constraintEqualToConstant:CLLayoutFullScreenLyricsDividerThickness],
         _separatorToNowPlayingConstraint,
         [_nowPlayingButton.centerYAnchor constraintEqualToAnchor:buttons.centerYAnchor],
         [_nowPlayingButton.heightAnchor constraintEqualToConstant:CLLayoutFullScreenNowPlayingHeight],
@@ -726,7 +738,7 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
     if (_titleLabel.isHidden != (titleText == nil)) _titleLabel.hidden = (titleText == nil);
     if (_artistLabel.isHidden != (artistText == nil)) _artistLabel.hidden = (artistText == nil);
     BOOL separatorHidden = (titleText == nil || artistText == nil);
-    if (_songSeparatorLabel.isHidden != separatorHidden) _songSeparatorLabel.hidden = separatorHidden;
+    if (_songSeparatorView.isHidden != separatorHidden) _songSeparatorView.hidden = separatorHidden;
     [self cl_updateSongMarquees];
 }
 

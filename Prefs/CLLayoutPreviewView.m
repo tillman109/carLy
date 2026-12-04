@@ -487,12 +487,12 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
 - (void)cl_drawFullScreenIn:(CGContextRef)context safe:(CGRect)safe model:(CLLayoutPreviewModel *)model {
     CGRect lyricViewport = CLLayoutFullScreenLyricsRect(safe);
     [self cl_drawPanelIn:context rect:lyricViewport fit:CLLayoutPanelFitRows model:model];
+    UIColor *dividerColor = [UIColor colorWithWhite:CLLayoutFullScreenLyricsDividerGrayForDarkMode(
+                                  self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark)
+                                              alpha:CLLayoutFullScreenLyricsDividerAlpha];
     CGFloat dividerY = CGRectGetMaxY(lyricViewport);
     CLStrokeLine(context, CGPointMake(CGRectGetMinX(safe), dividerY),
-                 CGPointMake(CGRectGetMaxX(safe), dividerY),
-                 _hairline, [UIColor colorWithWhite:CLLayoutFullScreenLyricsDividerGrayForDarkMode(
-                                                      self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark)
-                                              alpha:CLLayoutFullScreenLyricsDividerAlpha]);
+                 CGPointMake(CGRectGetMaxX(safe), dividerY), _hairline, dividerColor);
     UIColor *secondary = [UIColor colorWithWhite:1.0 alpha:0.6];
     UIColor *white = [UIColor colorWithWhite:1.0 alpha:0.95];
     CGRect progress = CLLayoutFullScreenProgressRect(safe);
@@ -529,7 +529,7 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
     CGFloat footerGap = CLLayoutFullScreenFooterGapForWidth(CGRectGetWidth(safe));
     CGRect divider = CGRectMake(CGRectGetMinX(returnIcon) - footerGap - CLLayoutFullScreenFooterSeparatorWidth,
                                CGRectGetMidY(row) - 16.0, CLLayoutFullScreenFooterSeparatorWidth, 32.0);
-    CLFillRoundedRect(context, divider, 0.0, [UIColor colorWithWhite:1.0 alpha:0.25]);
+    CLFillRoundedRect(context, divider, 0.0, dividerColor);
     if (_card) {
         CLFillCircle(context, CGPointMake(CGRectGetMidX(returnIcon), CGRectGetMidY(returnIcon)), 3.0, white);
     } else {
@@ -543,19 +543,28 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
     if (_card) {
         CLFillTextBar(context, info, 0.56, 1, white);
     } else {
-        // Keep the two real label weights but draw them as one centred line.
-        NSDictionary *titleAttrs = @{NSFontAttributeName: [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold],
-                                     NSForegroundColorAttributeName: white};
-        NSDictionary *artistAttrs = @{NSFontAttributeName: [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular],
-                                      NSForegroundColorAttributeName: secondary};
-        NSMutableAttributedString *metadata = [[NSMutableAttributedString alloc] initWithString:@"Long Way Home"
-                                                                                     attributes:titleAttrs];
-        [metadata appendAttributedString:[[NSAttributedString alloc] initWithString:@"  │  The Night Drivers"
-                                                                           attributes:artistAttrs]];
-        CGSize size = [metadata size];
-        [metadata drawInRect:CGRectMake(CGRectGetMidX(info) - MIN(size.width, CGRectGetWidth(info)) / 2.0,
-                                        CGRectGetMidY(info) - size.height / 2.0,
-                                        MIN(size.width, CGRectGetWidth(info)), size.height)];
+        // Draw the metadata and a real 1pt divider, as in the live UIKit stack.
+        NSString *titleText = @"Long Way Home";
+        NSString *artistText = @"The Night Drivers";
+        UIFont *titleFont = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
+        UIFont *artistFont = [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular];
+        CGFloat titleWidth = [titleText sizeWithAttributes:@{NSFontAttributeName: titleFont}].width;
+        CGFloat artistWidth = [artistText sizeWithAttributes:@{NSFontAttributeName: artistFont}].width;
+        CGFloat space = 5.0;
+        CGFloat contentWidth = titleWidth + artistWidth + 2.0 * space +
+                               CLLayoutFullScreenLyricsDividerThickness;
+        CGFloat x = CGRectGetMidX(info) - contentWidth / 2.0;
+        CLDrawText(titleText, CGRectMake(x, CGRectGetMidY(info) - 9.0, titleWidth, 18.0),
+                   titleFont, white, NSTextAlignmentLeft);
+        x += titleWidth + space;
+        CLFillRoundedRect(context,
+                          CGRectMake(x, CGRectGetMidY(info) - CLLayoutFullScreenSongSeparatorHeight / 2.0,
+                                     CLLayoutFullScreenLyricsDividerThickness,
+                                     CLLayoutFullScreenSongSeparatorHeight),
+                          0.0, dividerColor);
+        x += CLLayoutFullScreenLyricsDividerThickness + space;
+        CLDrawText(artistText, CGRectMake(x, CGRectGetMidY(info) - 9.0, artistWidth, 18.0),
+                   artistFont, secondary, NSTextAlignmentLeft);
     }
 }
 
