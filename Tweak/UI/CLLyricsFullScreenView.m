@@ -2,6 +2,7 @@
 #import "UI/CLLayoutGeometry.h"
 #import "UI/CLLyricsStyle.h"
 #import "UI/CLSongMarquee.h"
+#import "Util/CLPrefs.h"
 
 #import <objc/message.h>
 
@@ -18,6 +19,7 @@ static const CGFloat kCLFullScreenTransportExtraWidth = 20.0;
 static const CGFloat kCLFullScreenTimeWidth = 40.0;
 static const CGFloat kCLFullScreenTimeGap = 8.0;
 static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
+static NSString *const kCLLastSongDetailsCollapsed = @"lyricsLastCollapsed";
 
 @interface CLLyricsTransportStack : UIStackView
 @property (nonatomic) CGFloat verticalHitExpansion;
@@ -79,6 +81,13 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
     NSLayoutConstraint *_separatorToNowPlayingConstraint;
     NSLayoutConstraint *_progressBelowTransportConstraint;
     NSLayoutConstraint *_lyricsBelowSongConstraint;
+    NSLayoutConstraint *_lyricsWhenControlsHiddenConstraint;
+    NSTimer *_controlHideTimer;
+    UITapGestureRecognizer *_revealControlsTap;
+    BOOL _controlsAutoHidden;
+    BOOL _hasCachedFooterMetrics;
+    CGFloat _cachedFooterWidth, _cachedFooterHeight, _cachedButtonHeight;
+    BOOL _cachedCollapsedState;
     // Progress (display only).
     UIView *_progressRow;
     UIView *_progressTrack;
@@ -134,6 +143,8 @@ static const NSTimeInterval kCLFullScreenProgressTick = 0.5;
 - (BOOL)isSongDetailsCollapsed {
     return _songDetailsCollapsed;
 }
+
+- (BOOL)arePlaybackControlsAutoHidden { return _controlsAutoHidden; }
 
 #pragma mark - Building
 
@@ -192,6 +203,10 @@ static UIColor *CLFullScreenDividerColor(void) {
 - (void)cl_build {
     self.backgroundColor = UIColor.clearColor;
     self.opaque = NO;
+    _revealControlsTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(cl_revealControlsFromTap:)];
+    _revealControlsTap.enabled = NO;
+    _revealControlsTap.cancelsTouchesInView = YES;
+    [self addGestureRecognizer:_revealControlsTap];
 
     _panelView = [[CLLyricsPanelView alloc] initWithFrame:CGRectZero];
     _panelView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -376,6 +391,7 @@ static UIColor *CLFullScreenDividerColor(void) {
 
     _progressBelowTransportConstraint = [buttons.bottomAnchor constraintEqualToAnchor:_progressRow.topAnchor];
     _lyricsBelowSongConstraint = [_panelView.bottomAnchor constraintEqualToAnchor:buttons.topAnchor];
+    _lyricsWhenControlsHiddenConstraint = [_panelView.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-CLLayoutFullScreenFooterBottom];
     // Expanded: timeline sits above song metadata. Collapsed: timeline drops
     // to the same footer baseline, recovering the 18pt row and 5pt gap.
     _progressToSongConstraint = [_progressRow.bottomAnchor
@@ -446,6 +462,12 @@ static UIColor *CLFullScreenDividerColor(void) {
         _lyricsBelowSongConstraint,
     ]];
     [self cl_updateFooterMetrics];
+    if (CLPrefs.shared.lyricsRememberCollapsed) {
+        NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:CLPrefsActiveDomain()];
+        if ([defaults objectForKey:kCLLastSongDetailsCollapsed] != nil &&
+            [defaults boolForKey:kCLLastSongDetailsCollapsed])
+            [self cl_setSongDetailsCollapsed:YES animated:NO];
+    }
     [self setPlaying:NO];
 }
 
@@ -546,12 +568,97 @@ static UIColor *CLFullScreenDividerColor(void) {
 }
 
 - (void)cl_toggleSongDetails:(id)sender {
+    if (_controlsAutoHidden) { [self cl_revealPlaybackControls:YES]; return; }
     [self cl_setSongDetailsCollapsed:!_songDetailsCollapsed animated:YES];
+    if (CLPrefs.shared.lyricsRememberCollapsed) {
+        NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:CLPrefsActiveDomain()];
+        [defaults setBool:_songDetailsCollapsed forKey:kCLLastSongDetailsCollapsed];
+    }
+    [self cl_scheduleControlAutoHide];
+}
+
+- (void)cl_scheduleControlAutoHide {
+    [_controlHideTimer invalidate];
+    _controlHideTimer = nil;
+    // Keep controls visible when paused, during VoiceOver or until opt-in.
+    if (!self.window || !_playing || _controlsAutoHidden ||
+        !CLPrefs.shared.lyricsAutoHideControls || UIAccessibilityIsVoiceOverRunning()) return;
+    __weak typeof(self) weakSelf = self;
+    _controlHideTimer = [NSTimer timerWithTimeInterval:CLPrefs.shared.lyricsAutoHideSeconds
+                                             repeats:NO block:^(NSTimer *timer) {
+        CLLyricsFullScreenView *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        strongSelf->_controlHideTimer = nil;
+        [strongSelf cl_hidePlaybackControls];
+    }];
+    [NSRunLoop.mainRunLoop addTimer:_controlHideTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)cl_hidePlaybackControls {
+    if (_controlsAutoHidden || !self.window || !_playing ||
+        !CLPrefs.shared.lyricsAutoHideControls || UIAccessibilityIsVoiceOverRunning()) return;
+    [self layoutIfNeeded];
+    _controlsAutoHidden = YES;
+    _revealControlsTap.enabled = YES;
+    [NSLayoutConstraint deactivateConstraints:@[ _lyricsBelowSongConstraint ]];
+    [NSLayoutConstraint activateConstraints:@[ _lyricsWhenControlsHiddenConstraint ]];
+    _songDetailsToggleButton.accessibilityLabel = @"Show playback controls";
+    _songDetailsToggleButton.accessibilityHint = @"Reveal the transport buttons and progress";
+    NSTimeInterval duration = UIAccessibilityIsReduceMotionEnabled() ? 0.0 : 0.24;
+    [UIView animateWithDuration:duration delay:0.0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+        self->_transportStack.alpha = 0.0;
+        self->_nowPlayingButton.alpha = 0.0;
+        self->_nowPlayingSeparator.alpha = 0.0;
+        self->_progressRow.alpha = 0.0;
+        self->_textStack.alpha = 0.0;
+        [self layoutIfNeeded];
+    } completion:nil];
+}
+
+- (void)cl_revealPlaybackControls:(BOOL)animated {
+    if (!_controlsAutoHidden) { [self cl_scheduleControlAutoHide]; return; }
+    _controlsAutoHidden = NO;
+    _revealControlsTap.enabled = NO;
+    [NSLayoutConstraint deactivateConstraints:@[ _lyricsWhenControlsHiddenConstraint ]];
+    [NSLayoutConstraint activateConstraints:@[ _lyricsBelowSongConstraint ]];
+    _songDetailsToggleButton.accessibilityLabel =
+        _songDetailsCollapsed ? @"Show song details" : @"Hide song details";
+    _songDetailsToggleButton.accessibilityHint =
+        _songDetailsCollapsed ? @"Show title and artist" : @"More room for lyrics";
+    NSTimeInterval duration = (animated && !UIAccessibilityIsReduceMotionEnabled()) ? 0.24 : 0.0;
+    [UIView animateWithDuration:duration delay:0.0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{
+        self->_transportStack.alpha = 1.0;
+        self->_nowPlayingButton.alpha = 1.0;
+        self->_nowPlayingSeparator.alpha = 1.0;
+        self->_progressRow.alpha = 1.0;
+        self->_textStack.alpha = 1.0;
+        [self layoutIfNeeded];
+    } completion:nil];
+    [self cl_scheduleControlAutoHide];
+}
+
+- (void)cl_revealControlsFromTap:(UITapGestureRecognizer *)tap {
+    if (tap.state == UIGestureRecognizerStateRecognized)
+        [self cl_revealPlaybackControls:YES];
 }
 
 - (void)cl_updateFooterMetrics {
     CGFloat width = CGRectGetWidth(self.bounds);
-    CGFloat scale = CLLayoutFullScreenSpacingScale(CGRectGetHeight(self.bounds));
+    CGFloat height = CGRectGetHeight(self.bounds);
+    if (_hasCachedFooterMetrics && fabs(width - _cachedFooterWidth) < 0.1 &&
+        fabs(height - _cachedFooterHeight) < 0.1 &&
+        fabs(_buttonHeight - _cachedButtonHeight) < 0.1 &&
+        _cachedCollapsedState == _songDetailsCollapsed) return;
+    _hasCachedFooterMetrics = YES;
+    _cachedFooterWidth = width;
+    _cachedFooterHeight = height;
+    _cachedButtonHeight = _buttonHeight;
+    _cachedCollapsedState = _songDetailsCollapsed;
+    CGFloat scale = CLLayoutFullScreenSpacingScale(height);
     BOOL compact = CLLayoutFullScreenUsesCompactFooter(width);
     BOOL inlineFooter = _songDetailsCollapsed &&
                         CLLayoutFullScreenUsesInlineCollapsedFooter(width);
@@ -699,6 +806,10 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
 
 - (void)didMoveToWindow {
     [super didMoveToWindow];
+    [_controlHideTimer invalidate];
+    _controlHideTimer = nil;
+    if (!self.window && _controlsAutoHidden) [self cl_revealPlaybackControls:NO];
+    if (self.window) [self cl_scheduleControlAutoHide];
     [_progressTimer invalidate];
     _progressTimer = nil;
     if (!self.window) {
@@ -743,7 +854,12 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
 }
 
 - (void)setPlaying:(BOOL)playing {
+    BOOL changed = (_playing != playing);
     _playing = playing;
+    if (changed) {
+        if (!playing) [self cl_revealPlaybackControls:NO];
+        [self cl_scheduleControlAutoHide];
+    }
     _playButton.accessibilityLabel = playing ? @"Pause" : @"Play";
     if (_hasHostPlayImage) return;
     [_playButton setImage:CLSymbol(playing ? @"pause.fill" : @"play.fill", 22.0, UIImageSymbolWeightSemibold)
@@ -830,6 +946,9 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
 
 - (void)applyPrefs {
     [_panelView applyPrefs];
+    if (!CLPrefs.shared.lyricsAutoHideControls && _controlsAutoHidden)
+        [self cl_revealPlaybackControls:NO];
+    [self cl_scheduleControlAutoHide];
     [self cl_updateSongMarquees];
 }
 
@@ -866,12 +985,14 @@ static NSString *CLTimeText(NSTimeInterval seconds) {
 }
 
 - (void)cl_transportTouchDown:(id)sender {
+    [self cl_scheduleControlAutoHide];
     CLUISafePerform(@"full screen transport down", ^{
         [self.delegate lyricsFullScreenView:self didSendEvents:UIControlEventTouchDown forCommand:[self cl_commandForButton:sender]];
     });
 }
 
 - (void)cl_transportTouchUp:(id)sender {
+    [self cl_scheduleControlAutoHide];
     CLUISafePerform(@"full screen transport up", ^{
         [self.delegate lyricsFullScreenView:self didSendEvents:UIControlEventTouchUpInside
                                  forCommand:[self cl_commandForButton:sender]];
