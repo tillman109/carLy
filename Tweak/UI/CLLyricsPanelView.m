@@ -69,6 +69,9 @@ static UIColor *CLLyricsBlend(UIColor *from, UIColor *to, CGFloat fraction) {
 
 @implementation CLLyricsPanelView {
     CLLyricsStyle *_style;
+    CAGradientLayer *_edgeFadeMask;
+    BOOL _smoothFadeEnabled;
+    BOOL _adaptiveContrastEnabled;
     /// Every row uses this one font: lyricsFontSize, capped to what the panel's size can show (see
     /// -cl_fittedFontSize). One font for all rows means a line becoming current never changes its
     /// height, so nothing re-wraps, truncates or jumps; the current line stands out by colour.
@@ -267,8 +270,20 @@ static UIColor *CLLyricsBlend(UIColor *from, UIColor *to, CGFloat fraction) {
         }
         CLLyricsStyle *style = [CLLyricsStyle currentStyle];
         BOOL sameStyle = [style isEqualToStyle:self->_style];
+        BOOL smoothFade = CLPrefs.shared.lyricsSmoothFade;
+        BOOL adaptiveContrast = CLPrefs.shared.lyricsAdaptiveContrast;
+        BOOL visualOptionsChanged = (self->_smoothFadeEnabled != smoothFade ||
+                                     self->_adaptiveContrastEnabled != adaptiveContrast);
+        self->_smoothFadeEnabled = smoothFade;
+        self->_adaptiveContrastEnabled = adaptiveContrast;
         self->_style = style;
-        if (sameStyle) return;
+        [self cl_updateEdgeFadeMask];
+        if (sameStyle) {
+            // Changing only contrast or edge fade never reloads the table,
+            // remeasures hundreds of rows or restarts the word timer.
+            if (visualOptionsChanged) [self cl_restyleVisibleCells];
+            return;
+        }
         self->_rowFont = nil;
         [self cl_updateRowFont];
         [self cl_applyBackgroundStyle];
@@ -282,8 +297,30 @@ static UIColor *CLLyricsBlend(UIColor *from, UIColor *to, CGFloat fraction) {
 
 #pragma mark - Layout
 
+- (void)cl_updateEdgeFadeMask {
+    BOOL enabled = _smoothFadeEnabled && _fit == CLLayoutPanelFitRows;
+    if (!enabled) {
+        if (self.layer.mask) self.layer.mask = nil;
+        return;
+    }
+    if (!_edgeFadeMask) {
+        _edgeFadeMask = [CAGradientLayer layer];
+        _edgeFadeMask.startPoint = CGPointMake(0.5, 0.0);
+        _edgeFadeMask.endPoint = CGPointMake(0.5, 1.0);
+        _edgeFadeMask.colors = @[ (id)UIColor.clearColor.CGColor,
+                                   (id)UIColor.whiteColor.CGColor,
+                                   (id)UIColor.whiteColor.CGColor,
+                                   (id)UIColor.clearColor.CGColor ];
+        _edgeFadeMask.locations = @[ @0.0, @0.09, @0.87, @1.0 ];
+    }
+    if (self.layer.mask != _edgeFadeMask) self.layer.mask = _edgeFadeMask;
+    if (!CGRectEqualToRect(_edgeFadeMask.frame, self.bounds))
+        _edgeFadeMask.frame = self.bounds;
+}
+
 - (void)layoutSubviews {
     [super layoutSubviews];
+    [self cl_updateEdgeFadeMask];
 
     CGFloat radius = 0.0;
     if (_style.backgroundStyle == 1) {
@@ -477,6 +514,25 @@ static UIColor *CLLyricsBlend(UIColor *from, UIColor *to, CGFloat fraction) {
         label.textColor = dimmed ? _style.nextColor : _style.currentColor;
     }
 
+    // Preserve user-selected lyric colours; a small opposing-colour halo
+    // improves readability when album artwork is bright or very dark.
+    // Apply to visible/reused cells only, never in the 30Hz karaoke paint path.
+    if (_adaptiveContrastEnabled && text.length > 0) {
+        UIColor *foreground = dimmed ? _style.nextColor : _style.currentColor;
+        UIColor *resolved = [foreground resolvedColorWithTraitCollection:self.traitCollection];
+        CGFloat r = 0, g = 0, b = 0, a = 0;
+        BOOL rgb = [resolved getRed:&r green:&g blue:&b alpha:&a];
+        CGFloat luminance = rgb ? (0.2126 * r + 0.7152 * g + 0.0722 * b) : 0.8;
+        CGColorRef shadow = (luminance >= 0.52 ? UIColor.blackColor.CGColor
+                                              : UIColor.whiteColor.CGColor);
+        label.layer.shadowColor = shadow;
+        label.layer.shadowOpacity = 0.55;
+        label.layer.shadowRadius = 1.2;
+        label.layer.shadowOffset = CGSizeZero;
+    } else if (label.layer.shadowOpacity > 0.0) {
+        label.layer.shadowOpacity = 0.0;
+    }
+
     // Only the selected sentence softly breathes while its wireless karaoke
     // delay is pending. Core Animation changes appearance only, not text
     // colour, timing, row height, hit-testing or CarPlay rotary focus.
@@ -652,9 +708,16 @@ static UIColor *CLLyricsBlend(UIColor *from, UIColor *to, CGFloat fraction) {
         if (_userIsDragging || _tableView.isDragging || _tableView.isTracking) return;
         if (CFAbsoluteTimeGetCurrent() < _autoScrollBlockedUntil) return;
     }
-    [_tableView scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:0]
+    NSIndexPath *target = [NSIndexPath indexPathForRow:row inSection:0];
+    // Don't start another UIKit scroll animation when this line is already
+    // centred. This eliminates small visual jolts during repeated updates.
+    CGRect line = [_tableView rectForRowAtIndexPath:target];
+    CGFloat viewportCentre = _tableView.contentOffset.y + CGRectGetHeight(_tableView.bounds) / 2.0;
+    BOOL centred = fabs(CGRectGetMidY(line) - viewportCentre) < 4.0;
+    if (!force && centred) return;
+    [_tableView scrollToRowAtIndexPath:target
                       atScrollPosition:UITableViewScrollPositionMiddle
-                              animated:(animated && _style.animations)];
+                              animated:(animated && _style.animations && !UIAccessibilityIsReduceMotionEnabled())];
 }
 
 - (void)cl_suspendAutoScroll {

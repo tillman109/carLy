@@ -285,8 +285,58 @@
 
 		<dict>
 			<key>cell</key><string>PSGroupCell</string>
+			<key>label</key><string>Full-Screen Experience</string>
+			<key>footerText</key><string>Auto-hide is off by default for easy access to playback controls. When enabled, the controls fade after inactivity while the expand arrow stays visible; tap anywhere to reveal them. Remember Song Details restores your last expanded/collapsed choice. Smooth Fade and Adaptive Contrast help lyrics remain readable over blurred artwork.</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>id</key><string>lyricsAutoHideControls</string>
+			<key>label</key><string>Auto-Hide Playback Controls</string>
+			<key>key</key><string>lyricsAutoHideControls</string>
+			<key>defaults</key><string>com.andi.carly</string>
+			<key>default</key><false/>
+			<key>PostNotification</key><string>com.andi.carly/prefsChanged</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSLinkListCell</string>
+			<key>detail</key><string>PSListItemsController</string>
+			<key>id</key><string>lyricsAutoHideSeconds</string>
+			<key>label</key><string>Hide After</string>
+			<key>key</key><string>lyricsAutoHideSeconds</string>
+			<key>defaults</key><string>com.andi.carly</string>
+			<key>default</key><real>8</real>
+			<key>validTitles</key><array><string>5 seconds</string><string>8 seconds</string><string>10 seconds</string></array>
+			<key>validValues</key><array><real>5</real><real>8</real><real>10</real></array>
+			<key>PostNotification</key><string>com.andi.carly/prefsChanged</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Remember Song Details</string>
+			<key>key</key><string>lyricsRememberCollapsed</string>
+			<key>defaults</key><string>com.andi.carly</string>
+			<key>default</key><true/>
+			<key>PostNotification</key><string>com.andi.carly/prefsChanged</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Smooth Lyric Edge Fade</string>
+			<key>key</key><string>lyricsSmoothFade</string>
+			<key>defaults</key><string>com.andi.carly</string>
+			<key>default</key><true/>
+			<key>PostNotification</key><string>com.andi.carly/prefsChanged</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Adaptive Lyric Contrast</string>
+			<key>key</key><string>lyricsAdaptiveContrast</string>
+			<key>defaults</key><string>com.andi.carly</string>
+			<key>default</key><true/>
+			<key>PostNotification</key><string>com.andi.carly/prefsChanged</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSGroupCell</string>
 			<key>label</key><string>Timing</string>
-			<key>footerText</key><string>In milliseconds. If lines appear before they are sung, move the slider left. If they appear after, move it right. Spotify and Apple Music time their own lyrics to their own audio, so they have a separate slider; the other one moves LRCLIB, custom and embedded lyrics.</string>
+			<key>footerText</key><string>Adjust in 100 ms (0.1 second) steps. If lines appear before they are sung, move the slider left. If they appear after, move it right. Spotify and Apple Music time their own lyrics to their own audio, so they have a separate slider; the other one moves LRCLIB, custom and embedded lyrics.</string>
 		</dict>
 		<dict>
 			<key>cell</key><string>PSSliderCell</string>

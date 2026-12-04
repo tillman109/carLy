@@ -86,6 +86,11 @@ NSString *CLPrefsActiveDomain(void);
 @property (nonatomic, readonly) NSInteger lyricsOffsetMs;            // LRCLIB, custom, embedded
 @property (nonatomic, readonly) NSInteger serviceLyricsOffsetMs;     // Spotify's and Apple Music's own lyrics
 @property (nonatomic, readonly) BOOL lyricsShowNoteOnGap;
+@property (nonatomic, readonly) BOOL lyricsAutoHideControls;
+@property (nonatomic, readonly) double lyricsAutoHideSeconds;
+@property (nonatomic, readonly) BOOL lyricsRememberCollapsed;
+@property (nonatomic, readonly) BOOL lyricsSmoothFade;
+@property (nonatomic, readonly) BOOL lyricsAdaptiveContrast;
 @property (nonatomic, readonly) NSInteger lyricsBackground;         // 0 none, 1 translucent pill, 2 solid
 @property (nonatomic, readonly, copy) NSString *lyricsBackgroundColorHex;
 @property (nonatomic, readonly) double lyricsBackgroundAlpha;

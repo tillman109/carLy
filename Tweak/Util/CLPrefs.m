@@ -247,6 +247,11 @@ static void CLPrefsDarwinCallback(CFNotificationCenterRef center, void *observer
     resolved[CLPrefKeyLyricsOffsetMs] = @(CLPrefsInt(raw(CLPrefKeyLyricsOffsetMs), 0));
     resolved[CLPrefKeyServiceLyricsOffsetMs] = @(CLPrefsInt(raw(CLPrefKeyServiceLyricsOffsetMs), 0));
     resolved[CLPrefKeyLyricsShowNoteOnGap] = @(CLPrefsBool(raw(CLPrefKeyLyricsShowNoteOnGap), YES));
+    resolved[CLPrefKeyLyricsAutoHideControls] = @(CLPrefsBool(raw(CLPrefKeyLyricsAutoHideControls), NO));
+    resolved[CLPrefKeyLyricsAutoHideSeconds] = @(CLClampDouble(CLPrefsDouble(raw(CLPrefKeyLyricsAutoHideSeconds), 8.0), 5.0, 10.0));
+    resolved[CLPrefKeyLyricsRememberCollapsed] = @(CLPrefsBool(raw(CLPrefKeyLyricsRememberCollapsed), YES));
+    resolved[CLPrefKeyLyricsSmoothFade] = @(CLPrefsBool(raw(CLPrefKeyLyricsSmoothFade), YES));
+    resolved[CLPrefKeyLyricsAdaptiveContrast] = @(CLPrefsBool(raw(CLPrefKeyLyricsAdaptiveContrast), YES));
     resolved[CLPrefKeyLyricsBackground] = @(CLClampInt(CLPrefsInt(raw(CLPrefKeyLyricsBackground), 0), 0, 2));
     resolved[CLPrefKeyLyricsBackgroundColor] = CLPrefsString(raw(CLPrefKeyLyricsBackgroundColor), @"#000000");
     resolved[CLPrefKeyLyricsBackgroundAlpha] = @(CLClampDouble(CLPrefsDouble(raw(CLPrefKeyLyricsBackgroundAlpha), 0.35), 0.0, 1.0));
@@ -377,6 +382,11 @@ static void CLPrefsDarwinCallback(CFNotificationCenterRef center, void *observer
 - (BOOL)lyricsTapSeekWirelessDelay { return [(NSNumber *)[self valueForResolvedKey:CLPrefKeyLyricsTapSeekWirelessDelay] boolValue]; }
 - (double)lyricsSnapBackSeconds { return [(NSNumber *)[self valueForResolvedKey:CLPrefKeyLyricsSnapBackSeconds] doubleValue]; }
 - (BOOL)lyricsShowNoteOnGap { return [(NSNumber *)[self valueForResolvedKey:CLPrefKeyLyricsShowNoteOnGap] boolValue]; }
+- (BOOL)lyricsAutoHideControls { return [(NSNumber *)[self valueForResolvedKey:CLPrefKeyLyricsAutoHideControls] boolValue]; }
+- (double)lyricsAutoHideSeconds { return [(NSNumber *)[self valueForResolvedKey:CLPrefKeyLyricsAutoHideSeconds] doubleValue]; }
+- (BOOL)lyricsRememberCollapsed { return [(NSNumber *)[self valueForResolvedKey:CLPrefKeyLyricsRememberCollapsed] boolValue]; }
+- (BOOL)lyricsSmoothFade { return [(NSNumber *)[self valueForResolvedKey:CLPrefKeyLyricsSmoothFade] boolValue]; }
+- (BOOL)lyricsAdaptiveContrast { return [(NSNumber *)[self valueForResolvedKey:CLPrefKeyLyricsAdaptiveContrast] boolValue]; }
 - (NSInteger)lyricsBackground { return [(NSNumber *)[self valueForResolvedKey:CLPrefKeyLyricsBackground] integerValue]; }
 - (NSString *)lyricsBackgroundColorHex { return (NSString *)[self valueForResolvedKey:CLPrefKeyLyricsBackgroundColor] ?: @"#000000"; }
 - (double)lyricsBackgroundAlpha { return [(NSNumber *)[self valueForResolvedKey:CLPrefKeyLyricsBackgroundAlpha] doubleValue]; }

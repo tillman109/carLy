@@ -59,6 +59,11 @@
 // | lyricsTapSeekWirelessDelay    | bool            | YES                                           | Use active source timing offset magnitude to delay lyric highlight after tap-seek; seek to raw lyric timestamp. |
 // | lyricsSnapBackSeconds         | float           | 3                                             | Wait 2-5 seconds after touch-scrolling before auto-follow resumes. |
 // | lyricsShowPlainWhenUnsynced   | bool            | YES                                           | Show plain (unsynced) lyrics as static text when no LRC is available. |
+// | lyricsAutoHideControls        | bool            | NO                                            | Optional idle fade of full-screen transport/timeline controls; tap to reveal. |
+// | lyricsAutoHideSeconds         | float           | 8                                             | Idle wait in seconds, 5–10. |
+// | lyricsRememberCollapsed       | bool            | YES                                           | Restore last title/artist expanded/collapsed choice on next full-screen open. |
+// | lyricsSmoothFade              | bool            | YES                                           | Smooth top/bottom lyric fade using a reusable gradient mask in full screen. |
+// | lyricsAdaptiveContrast        | bool            | YES                                           | Soft contrast halo that preserves lyric colour across bright/dark artwork. |
 // | lyricsOffsetMs                | int             | 0                                             | Manual sync offset in milliseconds, added to the computed elapsed time — so a positive value makes lines appear *earlier* and a negative one delays them (the LRC `[offset:]` convention, see CLLyricsSyncEngine.h and Lyrics.plist's footer). |
 // | serviceLyricsOffsetMs         | int             | 0                                             | The same offset for lyrics timed by the playing app's own service: Spotify's ("spotify", "spotify-cache") and Apple Music's ("apple-music"). lyricsOffsetMs then only moves LRCLIB, custom and embedded lyrics (0.9.0). |
 // | lyricsShowNoteOnGap           | bool            | YES                                           | Show a musical-note indicator during instrumental gaps between lines. |
@@ -115,6 +120,11 @@
 #define CLPrefKeyLyricsOffsetMs              (@"lyricsOffsetMs")
 #define CLPrefKeyServiceLyricsOffsetMs       (@"serviceLyricsOffsetMs")
 #define CLPrefKeyLyricsShowNoteOnGap         (@"lyricsShowNoteOnGap")
+#define CLPrefKeyLyricsAutoHideControls     (@"lyricsAutoHideControls")
+#define CLPrefKeyLyricsAutoHideSeconds      (@"lyricsAutoHideSeconds")
+#define CLPrefKeyLyricsRememberCollapsed    (@"lyricsRememberCollapsed")
+#define CLPrefKeyLyricsSmoothFade           (@"lyricsSmoothFade")
+#define CLPrefKeyLyricsAdaptiveContrast     (@"lyricsAdaptiveContrast")
 #define CLPrefKeyLyricsBackground            (@"lyricsBackground")
 #define CLPrefKeyLyricsBackgroundColor       (@"lyricsBackgroundColor")
 #define CLPrefKeyLyricsBackgroundAlpha       (@"lyricsBackgroundAlpha")
