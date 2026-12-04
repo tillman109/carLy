@@ -2119,6 +2119,23 @@ static void TestMicrophoneAndFullScreen(void) {
            fabs(CGColorGetAlpha(fadeDivider.backgroundColor.CGColor) -
                 CLLayoutFullScreenLyricsDividerAlpha) < 0.01,
            "full screen: subdued single hairline sits at the clipped lyrics boundary");
+    // Resolve the same divider colour against explicit appearances rather than
+    // relying on the simulator's current system theme.
+    UITraitCollection *lightAppearance =
+        [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+    UITraitCollection *darkAppearance =
+        [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark];
+    UIColor *lightDivider = [fadeDivider.backgroundColor resolvedColorWithTraitCollection:lightAppearance];
+    UIColor *darkDivider = [fadeDivider.backgroundColor resolvedColorWithTraitCollection:darkAppearance];
+    CGFloat lightGray = 0.0, darkGray = 0.0, lightAlpha = 0.0, darkAlpha = 0.0;
+    BOOL lightResolved = [lightDivider getWhite:&lightGray alpha:&lightAlpha];
+    BOOL darkResolved = [darkDivider getWhite:&darkGray alpha:&darkAlpha];
+    EXPECT(lightResolved && darkResolved &&
+           fabs(lightGray - CLLayoutFullScreenLyricsDividerGray) < 0.01 &&
+           fabs(darkGray - 1.0) < 0.01 &&
+           fabs(lightAlpha - CLLayoutFullScreenLyricsDividerAlpha) < 0.01 &&
+           fabs(darkAlpha - CLLayoutFullScreenLyricsDividerAlpha) < 0.01,
+           "full screen: divider stays charcoal in light mode and turns white in dark mode");
 
     // Full-screen lyrics has its *own* title/artist labels. The stock Now Playing marquees
     // cannot animate them; verify both layers and scrolling here.

@@ -490,7 +490,8 @@ static UIFontWeight CLFontWeight(NSInteger numeric) {
     CGFloat dividerY = CGRectGetMaxY(lyricViewport);
     CLStrokeLine(context, CGPointMake(CGRectGetMinX(safe), dividerY),
                  CGPointMake(CGRectGetMaxX(safe), dividerY),
-                 _hairline, [UIColor colorWithWhite:CLLayoutFullScreenLyricsDividerGray
+                 _hairline, [UIColor colorWithWhite:CLLayoutFullScreenLyricsDividerGrayForDarkMode(
+                                                      self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark)
                                               alpha:CLLayoutFullScreenLyricsDividerAlpha]);
     UIColor *secondary = [UIColor colorWithWhite:1.0 alpha:0.6];
     UIColor *white = [UIColor colorWithWhite:1.0 alpha:0.95];

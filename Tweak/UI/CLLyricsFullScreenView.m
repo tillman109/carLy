@@ -186,14 +186,16 @@ static UIImage *CLSymbol(NSString *name, CGFloat pointSize, UIImageSymbolWeight 
     _panelView.hidden = YES;
     [self addSubview:_panelView];
 
-    // Single charcoal hairline exactly where the clipped lyrics disappear.
-    // Anchoring to the viewport (not the controls or progress) keeps it on
-    // the fade boundary in expanded, collapsed and narrow-layout modes.
+    // Single, appearance-adaptive hairline exactly where lyrics fade out.
+    // A dynamic UIColor follows CarPlay's light/dark trait changes automatically.
+    // Anchoring to the viewport keeps it in place in every footer layout.
     _lyricsDivider = [[UIView alloc] initWithFrame:CGRectZero];
     _lyricsDivider.translatesAutoresizingMaskIntoConstraints = NO;
-    _lyricsDivider.backgroundColor =
-        [UIColor colorWithWhite:CLLayoutFullScreenLyricsDividerGray
-                         alpha:CLLayoutFullScreenLyricsDividerAlpha];
+    _lyricsDivider.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        BOOL dark = traits.userInterfaceStyle == UIUserInterfaceStyleDark;
+        return [UIColor colorWithWhite:CLLayoutFullScreenLyricsDividerGrayForDarkMode(dark)
+                                alpha:CLLayoutFullScreenLyricsDividerAlpha];
+    }];
     _lyricsDivider.userInteractionEnabled = NO;
     _lyricsDivider.hidden = YES;
     [self addSubview:_lyricsDivider];

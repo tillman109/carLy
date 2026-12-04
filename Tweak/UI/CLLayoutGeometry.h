@@ -287,6 +287,11 @@ static const CGFloat CLLayoutFullScreenLyricsTop = 8.0, CLLayoutFullScreenLyrics
 static const CGFloat CLLayoutFullScreenLyricsDividerThickness = 1.0;
 static const CGFloat CLLayoutFullScreenLyricsDividerGray = 0.18;
 static const CGFloat CLLayoutFullScreenLyricsDividerAlpha = 0.62;
+// The divider is charcoal over a light backdrop and white over a dark one.
+// Keep its original subtle opacity and position in both appearances.
+static inline CGFloat CLLayoutFullScreenLyricsDividerGrayForDarkMode(BOOL isDark) {
+    return isDark ? 1.0 : CLLayoutFullScreenLyricsDividerGray;
+}
 
 // A standalone waveform return control with a 44pt hit target, no circle.
 static const CGFloat CLLayoutFullScreenNowPlayingWidth = 44.0;
