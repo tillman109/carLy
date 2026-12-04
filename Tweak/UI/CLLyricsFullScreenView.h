@@ -51,6 +51,8 @@ FOUNDATION_EXPORT UIButton *CLMakeHostStyleButton(BOOL prefersWhite);
 /// transport row and glyphs when collapsed to give lyrics more vertical room.
 @property (nonatomic, readonly) UIButton *songDetailsToggleButton;
 @property (nonatomic, readonly, getter=isSongDetailsCollapsed) BOOL songDetailsCollapsed;
+/// Optional auto-hide state; the disclosure remains accessible for restoring controls.
+@property (nonatomic, readonly, getter=arePlaybackControlsAutoHidden) BOOL playbackControlsAutoHidden;
 
 /// The row's song line. Empty strings and nil hide the respective label.
 - (void)setTitle:(nullable NSString *)title artist:(nullable NSString *)artist;
